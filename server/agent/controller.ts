@@ -1,3 +1,9 @@
+import {
+  mealFor,
+  mealScore,
+  requestedDish,
+  normalizeRequest,
+} from "../../contracts/preferences.ts";
 import { z } from "zod";
 import { enabledKey, requestIntent } from "./provider.ts";
 import { allergens } from "../../db/store.ts";
@@ -187,6 +193,21 @@ export async function turn(
     )
     .replace(/\b(\d+)\s*min(?:ute)?s?\s*(?:mein|me)\b/g, "$1 minutes")
     .replace(/(\d),(?=\d{3})/g, "$1");
+  text = normalizeRequest(text)
+    .replace(
+      /^(?:do|teen|ek) (?:kar|kr) (?:do|dena)$/,
+      (v) => "make it " + v.split(" ")[0],
+    )
+    .replace(/^make it ek$/, "make it one")
+    .replace(/^(?:cart dikhao|cart batao)$/, "view cart")
+    .replace(/^(?:mera order kahan hai|order kaha hai)$/, "track order");
+  text = text
+    .replace(/\bdo (?:logon|logo) ke liye\b/g, "for two")
+    .replace(/\b(?:pehla|pehli|pehle) (?:wala|wali)(?: add kar do)?$/, "first")
+    .replace(
+      /^(?:first|second|third) (?:wala|wali)(?: add kar do)?$/,
+      (v) => v.split(" ")[0],
+    );
   const resume = ctx.followUp;
   if (resume && /^(?:yes|okay|ok|haan|sure)$/.test(text)) {
     return {
@@ -287,6 +308,8 @@ export async function turn(
     });
   if (/^(checkout|preview|preview order|review order)$/.test(text))
     return quote();
+  if (/^(?:first|second|third|[123]) (?:wala|wali)$/.test(text))
+    text = text.split(" ")[0];
   const edit = text.match(
     /^(?:make it|change it to|set it to|quantity) (two|three|one|\d+|do|teen)(?: kar do)?$|^(do|teen) kar do$/,
   );
@@ -326,12 +349,79 @@ export async function turn(
   if (edit || /^(remove it|delete it|remove)$/.test(text)) {
     const cart = await call("view_cart");
     if (cart.items.length !== 1)
-      return answer("Which dish do you want to change?");
+      return answer(
+        cart.items.length
+          ? "Use the quantity buttons next to the dish you want to change."
+          : "Your cart is empty. Which dish would you like?",
+      );
     const value = edit?.[1] ?? edit?.[2] ?? "0";
     const quantity =
       ({ two: 2, one: 1, three: 3, do: 2, teen: 3 } as Record<string, number>)[
         value
       ] ?? Number(value);
+    if (edit && (!Number.isInteger(quantity) || quantity < 1 || quantity > 99))
+      return answer(
+        "Choose between 1 and 99 servings. Say remove to delete the dish.",
+      );
+    const line = cart.items[0];
+    if (
+      quantity &&
+      cart.max_total != null &&
+      quantity * line.price > cart.max_total
+    ) {
+      const limit = cart.max_total;
+      const target = Math.floor(limit / quantity);
+      const menu = await call("get_menu", {
+        ...ctx.limits,
+        query: undefined,
+        restaurant_id: line.restaurant_id,
+        max_price: target,
+      });
+      const replacements: Option[] = menu.is_open
+        ? menu.dishes
+            .filter(
+              (d: Option) => d.id !== line.id && d.price * quantity <= limit,
+            )
+            .sort(
+              (a: Option, b: Option) =>
+                a.price - b.price || b.rating - a.rating,
+            )
+            .slice(0, 3)
+            .map((d: Option) => ({ ...d, restaurant: menu.name }))
+        : [];
+      ctx.options = replacements;
+      ctx.editTarget = replacements.length ? line.id : undefined;
+      ctx.selectedVersion = cart.cart_version;
+      ctx.quantity = quantity;
+      const why =
+        quantity +
+        " × ₹" +
+        line.price +
+        " is ₹" +
+        quantity * line.price +
+        ", above your ₹" +
+        limit +
+        " limit. I kept your cart at ₹" +
+        cart.total +
+        ". ";
+      return answer(
+        why +
+          (replacements.length
+            ? "Choose a replacement below for " +
+              quantity +
+              " servings, or say checkout to keep the original."
+            : "No replacement from this restaurant fits ₹" +
+              target +
+              " per serving. Try fewer servings or say checkout to keep the original."),
+        {
+          kind: "unavailable",
+          options: replacements,
+          quantity,
+          cart,
+          replacement: true,
+        },
+      );
+    }
     await call("add_to_cart", {
       dish_id: cart.items[0].id,
       cart_version: cart.cart_version,
@@ -569,11 +659,14 @@ export async function turn(
     constraints.allergens = filters.allergens;
   }
   if (
-    /\b(the usual|my usual|usual order|like last time|same as before)\b/.test(
+    /\b(the usual|my usual|usual order|my regular|order again|wahi dobara|repeat my last order|same as last time|like last time|same as before)\b/.test(
       text,
     )
   ) {
     ctx.order = recent?.favorite ?? ctx.order;
+    ctx.options = [];
+    ctx.editTarget = undefined;
+    ctx.selectedVersion = undefined;
     if (!ctx.order)
       return answer(
         "Which previous order should I use? Open your order history to review it.",
@@ -590,8 +683,8 @@ export async function turn(
         "Your previous restaurant is closed. Would you like options from an open restaurant?",
         { kind: "unavailable" },
       );
-    const candidates = safe.dishes.filter((d: Option) =>
-      last.items.some((x: any) => x.id === d.id),
+    const candidates = last.items.flatMap((x: Option) =>
+      safe.dishes.filter((d: Option) => d.id === x.id),
     );
     ctx.options = candidates
       .map((d: Option) => ({ ...d, restaurant: safe.name }))
@@ -601,7 +694,9 @@ export async function turn(
     ctx.selectedVersion = undefined;
     return ctx.options.length
       ? answer(
-          "These are available from your last order. Which would you like?",
+          "I rechecked " +
+            safe.name +
+            " against your current restrictions. Choose a dish to review before ordering.",
           { options: ctx.options },
         )
       : answer(
@@ -614,6 +709,8 @@ export async function turn(
     ctx.editTarget = undefined;
     ctx.selectedVersion = undefined;
   }
+  const explicitDish = requestedDish(text);
+  const meal = mealFor(text);
   const parsed = await extract(text, oldOptions).catch(() => undefined);
   const providerFallback = Boolean(enabledKey() && !parsed);
   const meta = {
@@ -636,9 +733,10 @@ export async function turn(
     );
   const query =
     ((moreChoices || refine) && ctx.previousSearch) ||
+    explicitDish ||
     dishName ||
     fallback ||
-    (parsed?.action === "clarify" ? "" : parsed?.query) ||
+    (meal || parsed?.action === "clarify" ? "" : parsed?.query) ||
     "";
   if (
     /^(?:cheaper|less expensive|less costly|cheaper please)$/.test(text) &&
@@ -650,29 +748,7 @@ export async function turn(
     delete filters.max_spice;
     filters.min_spice = Math.min(5, oldOptions[0].spice_level + 1);
   }
-  let preference = "";
-  if (
-    !query &&
-    /\b(nashta|breakfast|lunch|dinner|raat ka khana|meal|snack|suggest|recommend)\b/.test(
-      text,
-    )
-  ) {
-    const hour = Number(
-      new Intl.DateTimeFormat("en-GB", {
-        hour: "2-digit",
-        hourCycle: "h23",
-        timeZone: "Asia/Kolkata",
-      }).format(new Date()),
-    );
-    const morning =
-      /breakfast|nashta/.test(text) ||
-      (!/lunch|dinner|raat/.test(text) && hour >= 5 && hour < 11);
-    preference = morning
-      ? "breakfast"
-      : /snack/.test(text) || (hour >= 16 && hour < 19)
-        ? "snack"
-        : "meal";
-  }
+  const preference = !query ? meal : undefined;
   if (
     /\b(regular|usual|same as last time|last order again|wahi dobara)\b/.test(
       text,
@@ -696,10 +772,16 @@ export async function turn(
       "That dish conflicts with your allergy. Would you like a safe alternative?",
       { kind: "unavailable" },
     );
+  const servings = text.match(
+    /\b(\d{1,3})\s+(?=(?:veg |vegetarian |masala |chicken |paneer |plain |large |spicy )*(?:dosa|pizza|burger|idli|paratha|thali|biryani|sandwich|samosa|roll|pasta|servings?)\b)/,
+  )?.[1];
   const quantity = Number(
     swapQuantity ??
+      servings ??
       resume?.quantity ??
-      text.match(/(?:order|add|get) (\d+)\b/)?.[1] ??
+      text.match(
+        /(?:order|add|get) (\d+)\b(?! (?:minutes?|mins?|rupees?|rs)\b)/,
+      )?.[1] ??
       (/for two/.test(text) ? 2 : (parsed?.quantity ?? 1)),
   );
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99)
@@ -755,11 +837,21 @@ export async function turn(
       "Which allergens should I exclude before suggesting dishes?",
       { kind: "clarify", ...meta },
     );
-  const results = await call("search_restaurants", filters);
+  const search = { ...filters };
+  if (filters.max_total !== undefined)
+    search.max_price = Math.min(
+      filters.max_price ?? Infinity,
+      Math.floor(filters.max_total / quantity),
+    );
+  const results = await call("search_restaurants", search);
   const alternatives =
-    !results.restaurants.length && filters.query && !named && !ctx.editTarget;
+    (!explicitDish || filters.max_total === undefined) &&
+    !results.restaurants.length &&
+    filters.query &&
+    !named &&
+    !ctx.editTarget;
   const candidates = alternatives
-    ? await call("search_restaurants", { ...filters, query: undefined })
+    ? await call("search_restaurants", { ...search, query: undefined })
     : results;
   const choices: Option[] = candidates.restaurants.flatMap((r: any) =>
     r.dishes
@@ -770,14 +862,7 @@ export async function turn(
       )
       .map((d: Option) => ({ ...d, restaurant: r.name })),
   );
-  const preferenceScore = (d: Option) =>
-    preference === "breakfast"
-      ? Number(/idli|dosa|poha|upma|paratha/i.test(d.name))
-      : preference === "snack"
-        ? Number(/chaat|puri|vada|sandwich|chikki/i.test(d.name))
-        : preference === "meal"
-          ? Number(/thali|biryani|khichdi|rice|bowl/i.test(d.name))
-          : 0;
+  const preferenceScore = (d: Option) => mealScore(preference, d.name);
   choices.sort(
     (a, b) =>
       (/cheaper|lowest price|low cost/.test(text) ? a.price - b.price : 0) ||
@@ -804,11 +889,13 @@ export async function turn(
       ctx.followUp = { query: filters.query, quantity };
       if (totals.length)
         return answer(
-          "The lowest eligible total I found is ₹" +
+          "The lowest eligible total for " +
+            quantity +
+            (quantity === 1 ? " serving is ₹" : " servings is ₹") +
             Math.min(...totals) +
             ". Your limit is ₹" +
             filters.max_total +
-            ". What limit would you like to use?",
+            ". Try fewer servings or enter a new limit. Your cart hasn’t changed.",
           { kind: "unavailable", ...meta },
         );
       return answer(
@@ -863,10 +950,19 @@ export async function turn(
           "?"
       : quantity > 1
         ? "Choose a dish for " + quantity + " servings."
-        : "These fit your preferences. Choose a dish or say “add the first one”.",
+        : preference && preferenceScore(ctx.options[0])
+          ? "For " +
+            preference +
+            ", I’d start with " +
+            ctx.options[0].name +
+            " (₹" +
+            ctx.options[0].price +
+            "). Choose a dish below."
+          : "These fit your preferences. Choose a dish or say “add the first one”.",
     {
       options: ctx.options,
       quantity,
+      replacement: Boolean(ctx.editTarget),
       constraints,
       ...meta,
       kind: alternatives ? "alternative" : "matches",

@@ -68,24 +68,39 @@ export function Group() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
+  const [avoid, setAvoid] = useState<string[]>([]);
+  const [vegetarian, setVegetarian] = useState(false);
+  const [count, setCount] = useState(1);
+  const version = React.useRef(0);
   async function request(dish_id?: string) {
+    const seq = ++version.current;
     if (dish_id) setBusy(true);
     try {
-      const data = await api("group/join", { owner, key, dish_id });
+      const data = await api("group/join", {
+        owner,
+        key,
+        dish_id,
+        quantity: count,
+        avoid,
+        vegetarian,
+      });
+      if (seq !== version.current && !dish_id) return;
       setMenu(data);
       setError("");
       if (dish_id) setNotice("Added to the shared cart.");
     } catch (e: any) {
+      if (!dish_id) setMenu(undefined);
       setError(e.message);
     } finally {
       if (dish_id) setBusy(false);
     }
   }
   useEffect(() => {
+    if (busy) return;
     request();
     const timer = setInterval(() => request(), 5000);
     return () => clearInterval(timer);
-  }, []);
+  }, [avoid, vegetarian, busy]);
   return (
     <main>
       <header>
@@ -101,6 +116,54 @@ export function Group() {
               This shared menu follows the host’s food restrictions. Check
               allergens before adding your own dish.
             </p>
+            <details className="guest-filters">
+              <summary>
+                My food restrictions{" "}
+                {avoid.length ? "(" + avoid.length + " excluded)" : ""}
+              </summary>
+              <p>
+                Filters apply to your additions. The host’s restrictions always
+                apply.
+              </p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={vegetarian}
+                  onChange={(e) => setVegetarian(e.target.checked)}
+                />{" "}
+                Vegetarian only
+              </label>
+              <fieldset>
+                <legend>Exclude listed allergens</legend>
+                {menu.allergen_options?.map((x: string) => (
+                  <label key={x}>
+                    <input
+                      type="checkbox"
+                      checked={avoid.includes(x)}
+                      onChange={(e) =>
+                        setAvoid(
+                          e.target.checked
+                            ? [...avoid, x]
+                            : avoid.filter((a) => a !== x),
+                        )
+                      }
+                    />
+                    {x.replaceAll("_", " ")}
+                  </label>
+                ))}
+              </fieldset>
+              <label>
+                Servings per addition{" "}
+                <select
+                  value={count}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                >
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+            </details>
             <input
               placeholder="Search menu"
               aria-label="Search menu"
@@ -109,8 +172,11 @@ export function Group() {
             />
             <div role="status">{notice}</div>
             {menu.dishes
-              .filter((d: any) =>
-                d.name.toLowerCase().includes(search.toLowerCase()),
+              .filter(
+                (d: any) =>
+                  (!vegetarian || d.veg_type === "veg") &&
+                  !d.allergens.some((x: string) => avoid.includes(x)) &&
+                  d.name.toLowerCase().includes(search.toLowerCase()),
               )
               .map((d: any) => (
                 <button
@@ -120,7 +186,8 @@ export function Group() {
                   onClick={() => request(d.id)}
                 >
                   <strong>
-                    + {d.name} · ₹{d.price}
+                    + {count > 1 ? count + " × " : ""}
+                    {d.name} · ₹{d.price * count}
                   </strong>
                   <small>
                     {d.veg_type} ·{" "}

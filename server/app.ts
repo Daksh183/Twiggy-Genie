@@ -113,7 +113,7 @@ export function createApp(db: DB, internalOrigin: string) {
   });
   // The fragment capability can only read the filtered menu or append a line.
   app.post("/api/group/join", async (req, res) => {
-    const { owner, key, dish_id, quantity } = z
+    const { owner, key, dish_id, quantity, avoid, vegetarian } = z
       .object({
         owner: z.string().uuid(),
         key: z.string().regex(/^[0-9a-f]{64}$/),
@@ -122,6 +122,8 @@ export function createApp(db: DB, internalOrigin: string) {
           .regex(/^D\d{4}$/)
           .optional(),
         quantity: z.number().int().min(1).max(10).default(1),
+        avoid: z.array(z.enum(allergens)).max(20).default([]),
+        vegetarian: z.boolean().default(false),
       })
       .strict()
       .parse(req.body);
@@ -137,7 +139,16 @@ export function createApp(db: DB, internalOrigin: string) {
       );
       const restaurant = s.invite.restaurant;
       check(shops.get(restaurant)?.is_open, "Restaurant closed");
+      const offer = catalogue(
+        s,
+        { allergens: avoid, veg: vegetarian },
+        restaurant,
+      ) as any;
       if (dish_id) {
+        check(
+          offer.dishes.some((d: any) => d.id === dish_id),
+          "This dish is outside your shared menu filters.",
+        );
         check(
           menu.get(dish_id)?.restaurant_id === restaurant,
           "Choose a dish from this group menu.",
@@ -149,9 +160,10 @@ export function createApp(db: DB, internalOrigin: string) {
         ]);
       }
       const cart = summary(s);
-      const offer = catalogue(s, {}, restaurant) as any;
+
       return {
         restaurant: offer.name,
+        allergen_options: allergens,
         dishes: offer.dishes,
         items: cart.items.map((d) => ({
           name: d.name,
@@ -335,18 +347,32 @@ export function createApp(db: DB, internalOrigin: string) {
       .parse(req.body);
     const recent: { latest?: string; favorite?: string } = {};
     if (
-      /track|where is my order|last time|usual|same as before|order again|pehle|wahi|dobara/i.test(
+      /regular|last order|track|where is my order|last time|usual|same as before|order again|pehle|wahi|dobara/i.test(
         text,
       )
     ) {
       const rows = (
         await db.query(
-          "SELECT id,cancelled FROM orders WHERE owner=$1 ORDER BY placed DESC LIMIT 20",
+          "SELECT id,cancelled,snapshot FROM orders WHERE owner=$1 ORDER BY placed DESC LIMIT 20",
           [res.locals.owner],
         )
       ).rows;
       recent.latest = rows[0]?.id;
-      recent.favorite = rows.find((x) => !x.cancelled)?.id;
+      const past = rows.filter((x) => !x.cancelled);
+      const signature = (x: any) =>
+        x.snapshot.items
+          .map((i: any) => i.id)
+          .sort()
+          .join(",");
+      const counts = new Map<string, number>();
+      for (const row of past)
+        counts.set(signature(row), (counts.get(signature(row)) ?? 0) + 1);
+      const ranked = past
+        .slice()
+        .sort((a, b) => counts.get(signature(b))! - counts.get(signature(a))!);
+      recent.favorite = /usual|regular/i.test(text)
+        ? ranked[0]?.id
+        : past[0]?.id;
     }
     const mcp = await connect(internalOrigin, res.locals.token);
     res.set({ "Content-Type": "text/event-stream", "X-Accel-Buffering": "no" });
@@ -364,6 +390,13 @@ export function createApp(db: DB, internalOrigin: string) {
           recent,
         ),
       );
+      // Stream only validated display text. Checkout controls arrive with the final event.
+      const chunks = result.message.match(/(?:\S+\s*){1,4}/gu) ?? [];
+      for (const delta of chunks) {
+        if (res.destroyed) break;
+        send({ delta });
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
       send({
         result: {
           ...result,

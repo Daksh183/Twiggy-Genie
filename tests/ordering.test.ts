@@ -1,3 +1,4 @@
+import { mealAt, mealFor } from "../contracts/preferences.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./fixture.ts";
@@ -312,6 +313,107 @@ test("Independent ordering scenarios", async (t) => {
         assert.throws(() =>
           profile.parse({ diet: "pescatarian", city: "Bengaluru" }),
         );
+      },
+    );
+
+    await t.test(
+      "Named dishes stay exact across restaurant names, exclusions and edits",
+      async () => {
+        const { ask, call } = await run({ diet: "nonveg" });
+        const a = await ask("veg dosa 400 ke andar, moongfali mat dalna");
+        assert.ok(a.options?.length, a.message);
+        assert.ok(
+          a.options.every(
+            (x: any) =>
+              /dosa/i.test(x.name) &&
+              x.price < 400 &&
+              x.veg_type === "veg" &&
+              !x.allergens.includes("peanut"),
+          ),
+        );
+        const b = await ask("pehla wala");
+        assert.equal(b.preview.items[0].id, a.options[0].id);
+        const q = await ask("do kar do");
+        if (b.preview.total * 2 > 399) {
+          assert.match(q.message, /₹399/);
+          assert.equal((await call("view_cart", {})).total, b.preview.total);
+          assert.ok(
+            q.options.every(
+              (x: any) => x.price * 2 <= 399 && !x.allergens.includes("peanut"),
+            ),
+          );
+          assert.ok(!(await ask("yes")).order);
+        } else assert.equal(q.preview.total, 2 * b.preview.total);
+      },
+    );
+    await t.test(
+      "Over-cap edit keeps the cart, offers safe swaps and retires old consent",
+      async () => {
+        const { ask, call } = await run();
+        const list = await ask("show vegetarian dosa under 450");
+        assert.ok(list.options?.length);
+        assert.ok(list.options.every((d: any) => /dosa/i.test(d.name)));
+        const first = await ask("add the first one");
+        const qty = Math.floor(449 / first.preview.total) + 1;
+        const edited = await ask("make it " + qty);
+        assert.match(edited.message, /449/);
+        assert.equal((await call("view_cart", {})).total, first.preview.total);
+        assert.ok(!edited.preview);
+        assert.ok(!(await ask("yes")).order);
+        if (edited.options.length) {
+          const swap = await ask("first");
+          assert.equal(swap.preview.items[0].quantity, qty);
+          assert.ok(swap.preview.total < 450);
+        }
+      },
+    );
+    await t.test(
+      "Two dosas use one combined limit and never auto-select a substitute",
+      async () => {
+        const { ask, call } = await run();
+        const res = await ask(
+          "I want two vegetarian dosas under ₹400 in total, no peanuts",
+        );
+        assert.ok(
+          !res.options?.length ||
+            res.options.every(
+              (x: any) => /dosa/i.test(x.name) && x.price * 2 < 400,
+            ),
+        );
+        if (!res.options?.length) assert.match(res.message, /₹|limit/);
+        assert.equal((await call("view_cart", {})).total, 0);
+      },
+    );
+    await t.test(
+      "Preferences and explicit meal override use India time",
+      async () => {
+        const day = (hour: number) => new Date(Date.UTC(2026, 10, 1, hour, 0));
+        assert.equal(mealAt(day(2)), "breakfast");
+        assert.equal(mealAt(day(7)), "lunch");
+        assert.equal(mealAt(day(12)), "snack");
+        assert.equal(mealAt(day(14)), "dinner");
+        assert.equal(mealFor("suggest dinner", day(2)), "dinner");
+        assert.equal(mealFor("suggest something", day(12)), "snack");
+        const { ask } = await run();
+        const a = await ask("suggest breakfast");
+        assert.ok(
+          a.options?.length &&
+            a.options.every((x: any) => x.veg_type === "veg"),
+        );
+        assert.match(a.message, /breakfast/i);
+      },
+    );
+    await t.test(
+      "No unconfirmed meal for a first-time customer, exclusions survive a fresh suggestion",
+      async () => {
+        const { ask, call } = await run();
+        assert.ok(!(await ask("my usual")).preview);
+        const a = await ask("suggest lunch without dairy");
+        assert.ok(
+          a.options?.length &&
+            a.options.every((x: any) => !x.allergens.includes("dairy")),
+        );
+        assert.equal((await call("view_cart", {})).items.length, 0);
       },
     );
   } finally {

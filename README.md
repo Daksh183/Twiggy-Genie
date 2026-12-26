@@ -47,7 +47,7 @@ Run npm.cmd run check for a production build, automated tests and the headless b
 
 ### Measured results
 
-The December 26 release passed all 36 Node test entries including parent suites. The separate production simulation verified delivery of the built site, API origin restrictions, all eight tools via two MCP clients, and persistence of cart and authentication after restarting. Browser automation verified signup, a guest addition from a second browser context, edits and approval, explicit refusal, placement, a 375-pixel viewport, cancellation and login after reload.
+The December 26 release passed all 41 Node test entries including parent suites. The separate production simulation verified delivery of the built site, API origin restrictions, all eight tools via two MCP clients, and persistence of cart and authentication after restarting. Browser automation verified signup, a guest addition from a second browser context, edits and approval, explicit refusal, placement, a 375-pixel viewport, cancellation and login after reload.
 
 The deterministic agent passed 39/40 scripted sample checks across 13 distinct utterances. There were 17 original offers, 15 alternative offers, six clarifications and two unavailable cases. Excluding all substituted offers gives 24 passing cases, including the successful clarification and refusal checks. The local test recorded zero flagged violations. Tool calls averaged 2 per attempt, mean latency was 74 ms and p95 was 235 ms. The local parser made zero model calls, so model charges were USD 0. Delivery and payments are simulated.
 
@@ -66,3 +66,13 @@ Replaying the same first five cases with a fresh local database and Gemini gave 
 ### AI usage log
 
 The entrant used Codex for specification review, schema and transaction design, implementation of ordering tools, the agent and UI, test generation, debugging, evaluation and release preparation. The live runtime uses rules for commerce and Gemini for optional intent extraction. Review each generated change, adjust this log to your own contribution and check that you understand the code before declaring ownership.
+
+## Live feature checks
+
+- Try “veg dosa 400 ke andar, moongfali mat dalna”, select the first result and ask “do kar do”. Check that the combined cap survives, then review the total. A swap always needs selection.
+- Ask for breakfast or choose the meal suggestion based on India time. After several completed orders, compare “my usual” with “order again”. Both recheck the current menu and profile.
+- Expand a reply’s tool list and replay it. Speech input requires a supported browser and microphone permission. Review the transcript before sending. Voice controls depend on the browser and installed voices.
+- Share a cart from its restaurant, filter the guest menu for allergens, add servings and revoke the link. Guest choices filter their additions. Check the entire shared cart for cross-contact risk.
+- Watch a simulated order change status in the conversation and the delivery progress bar. Order updates reconnect using EventSource.
+
+The regression suite covers affordability edits, exact named dish searches, Hindi and English requests, combined quantity limits and meal ranking. The sample run used local intent extraction. Live model results may vary.

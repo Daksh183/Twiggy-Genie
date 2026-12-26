@@ -612,3 +612,69 @@ details summary {
     scroll-behavior: auto !important;
   }
 }
+.journey {
+  display: flex;
+  list-style: none;
+  gap: 4px;
+  padding: 0;
+  margin: 10px 0 14px;
+}
+.journey li {
+  height: 5px;
+  flex: 1;
+  border-radius: 12px;
+  background: #dde3d8;
+}
+.journey li.done {
+  background: var(--green);
+}
+.journey li[aria-current] {
+  background: var(--orange);
+}
+.guest-filters {
+  padding: 12px 14px;
+  margin: 10px 0 16px;
+  background: #f4f6ee;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--green);
+}
+.guest-filters summary {
+  font-weight: 650;
+}
+.guest-filters fieldset {
+  border: 0;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  padding: 0;
+}
+.guest-filters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.guest-filters input[type="checkbox"] {
+  width: 16px;
+  min-height: 16px;
+  accent-color: var(--green);
+  margin: 0;
+}
+.guest-filters select {
+  padding: 5px;
+}
+.replay {
+  font-size: 12px;
+  margin-left: 5px;
+}
+.activity {
+  font-weight: 600;
+  color: var(--green);
+}
+.cap {
+  font-size: 13px;
+  color: var(--green);
+  font-weight: 600;
+}

@@ -1,3 +1,4 @@
+import { mealAt } from "../contracts/preferences";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { api, chat } from "./api";
@@ -16,13 +17,17 @@ const statusText: Record<string, string> = {
 function Order({
   initial,
   refresh,
+  notify,
   fail,
 }: {
   initial: any;
   refresh: () => Promise<void>;
+  notify: (m: string) => void;
   fail: (s: string) => void;
 }) {
   const [order, setOrder] = useState(initial);
+  const [offline, setOffline] = useState(false);
+  const seen = useRef(initial.status);
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
     setOrder(initial);
@@ -32,8 +37,22 @@ function Order({
     const source = new EventSource(
       "/api/orders/" + initial.order_id + "/events",
     );
+    source.onerror = () => setOffline(true);
+    source.onopen = () => setOffline(false);
     source.onmessage = (e) => {
+      setOffline(false);
       const next = JSON.parse(e.data);
+      if (seen.current !== next.status) {
+        seen.current = next.status;
+        notify(
+          next.restaurant +
+            " · " +
+            statusText[next.status] +
+            (next.remaining_minutes > 0
+              ? " · " + next.remaining_minutes + " min left"
+              : ""),
+        );
+      }
       setOrder(next);
       if (["CANCELLED", "DELIVERED"].includes(next.status)) source.close();
     };
@@ -44,6 +63,9 @@ function Order({
   ]);
   return (
     <div className="receipt">
+      {offline && (
+        <small role="status">Reconnecting to delivery updates…</small>
+      )}
       <div className="row">
         <strong>{order.restaurant}</strong>
         <span>₹{order.total}</span>
@@ -54,6 +76,27 @@ function Order({
           ? " · " + order.remaining_minutes + " min left"
           : ""}
       </p>
+      {!["CANCELLED", "DELIVERED"].includes(order.status) && (
+        <ol className="journey" aria-label="Live progress">
+          {[
+            "PLACED",
+            "ACCEPTED",
+            "PREPARING",
+            "OUT_FOR_DELIVERY",
+            "DELIVERED",
+          ].map((step, i) => (
+            <li
+              key={step}
+              title={statusText[step]}
+              aria-label={statusText[step]}
+              aria-current={step === order.status ? "step" : undefined}
+              className={
+                i <= Object.keys(statusText).indexOf(order.status) ? "done" : ""
+              }
+            />
+          ))}
+        </ol>
+      )}
       <small>
         {order.items.map((x: any) => x.quantity + " × " + x.name).join(", ")}
       </small>
@@ -93,6 +136,8 @@ function App() {
   const [input, setInput] = useState("");
   const [trace, setTrace] = useState("");
   const [error, setError] = useState("");
+  const [partial, setPartial] = useState("");
+  const [replacement, setReplacement] = useState(false);
   const [voice, setVoice] = useState(false);
   const [listening, setListening] = useState(false);
   const [language, setLanguage] = useState("en-IN");
@@ -110,21 +155,39 @@ function App() {
       .then(setOptions)
       .catch((e) => setError(e.message));
     refresh().catch(() => setUser(null));
-    return () => recognition.current?.abort();
+    return () => {
+      recognition.current?.abort();
+      window.speechSynthesis?.cancel();
+    };
   }, []);
   useEffect(() => {
     if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
-  }, [messages, suggestions, quote, error, busy]);
+  }, [messages, suggestions, quote, error, busy, partial, trace]);
   function listen() {
     if (listening) {
       recognition.current?.stop();
       return;
     }
+    setError("");
     const rec = new Recognition();
     recognition.current = rec;
     rec.lang = language;
-    rec.onresult = (e: any) => setInput(e.results[0][0].transcript);
-    rec.onend = () => setListening(false);
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    window.speechSynthesis?.cancel();
+    rec.onresult = (e: any) => {
+      if (recognition.current !== rec) return;
+      const draft = e.results[0][0].transcript.trim().slice(0, 500);
+      setInput(draft);
+      setWarning("Review the transcript, then press Send.");
+      thread.current
+        ?.closest("section")
+        ?.querySelector<HTMLInputElement>(".composer input")
+        ?.focus();
+    };
+    rec.onend = () => {
+      if (recognition.current === rec) setListening(false);
+    };
     rec.onerror = () =>
       setError("Voice input unavailable. Type your request below.");
     setListening(true);
@@ -143,6 +206,11 @@ function App() {
     window.speechSynthesis.speak(part);
   }
   const reset = () => {
+    recognition.current?.abort();
+    recognition.current = null;
+    setListening(false);
+    window.speechSynthesis?.cancel();
+    setPartial("");
     setMessages([]);
     setEngine("");
     setWarning("");
@@ -153,7 +221,7 @@ function App() {
     setInput("");
   };
   async function send(text: string) {
-    if (busy || !text.trim()) return;
+    if (busy || listening || !text.trim()) return;
     setBusy(true);
     setInput("");
     setMessages((x) => [...x, { from: "You", body: text }]);
@@ -161,7 +229,8 @@ function App() {
     setSuggestions([]);
     setQuote(undefined);
     try {
-      const result = await chat(text, setTrace);
+      const result = await chat(text, setTrace, setPartial);
+      setReplacement(Boolean(result.replacement));
       setMessages((x) => [
         ...x,
         { from: "Genie", body: result.message, tools: result.tools },
@@ -199,6 +268,7 @@ function App() {
     } finally {
       await refresh().catch(() => setError("Please refresh your session."));
       setBusy(false);
+      setPartial("");
       setTrace("");
     }
   }
@@ -232,15 +302,7 @@ function App() {
       }).then(refresh);
     await send(text);
   }
-  const dishTime = new Date().getHours();
-  const meal =
-    dishTime < 11
-      ? "breakfast"
-      : dishTime < 16
-        ? "lunch"
-        : dishTime < 19
-          ? "snack"
-          : "dinner";
+  const meal = mealAt();
   const prompts = [
     "Spicy veg under ₹300",
     "Dosa without dairy",
@@ -362,9 +424,24 @@ function App() {
                     </details>
                   ) : null}
                   <div className="bubble">{m.body}</div>
+                  {m.from === "Genie" && "speechSynthesis" in window && (
+                    <button
+                      type="button"
+                      className="plain replay"
+                      aria-label={"Replay response " + (i + 1)}
+                      onClick={() => speak(m.body)}
+                    >
+                      Replay
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
+            {busy && partial && (
+              <div className="theirs" aria-hidden="true">
+                <div className="bubble">{partial}</div>
+              </div>
+            )}
             {engine && <small className="source">{engine}</small>}
             <div className="suggestions">
               {suggestions.map((d, i) => (
@@ -388,10 +465,11 @@ function App() {
                       : "No listed allergens"}
                   </small>
                   <span className="plus">
-                    +{" "}
-                    {quantity > 1
-                      ? "Add " + quantity + " × ₹" + d.price
-                      : "Add to cart"}
+                    {replacement
+                      ? "Swap for " + quantity + " × ₹" + d.price
+                      : quantity > 1
+                        ? "Add " + quantity + " × ₹" + d.price
+                        : "Add to cart"}
                   </span>
                 </button>
               ))}
@@ -433,7 +511,11 @@ function App() {
               </div>
             )}
             {warning && <p role="status">{warning}</p>}
-            {trace && <p role="status">{trace}…</p>}
+            {trace && (
+              <p role="status" className="activity">
+                {trace}…
+              </p>
+            )}
             {error && <p role="alert">{error}</p>}
           </div>
           <form
@@ -448,6 +530,9 @@ function App() {
                 <button
                   type="button"
                   className="mic"
+                  title={
+                    listening ? "Stop recording" : "Dictate, review, then send"
+                  }
                   aria-label="Voice input"
                   aria-pressed={listening}
                   onClick={listen}
@@ -476,7 +561,7 @@ function App() {
               />
               <button
                 className="primary"
-                disabled={busy || !options || !input.trim()}
+                disabled={busy || listening || !options || !input.trim()}
                 aria-label="Send message"
               >
                 Send ↑
@@ -564,6 +649,12 @@ function App() {
               <p>
                 {cart.eta_minutes} min · {cart.destination}
               </p>
+              {cart.max_total != null && (
+                <p className="cap" role="status">
+                  ₹{cart.max_total - cart.total} left of your ₹{cart.max_total}{" "}
+                  limit
+                </p>
+              )}
               <button
                 className="primary"
                 disabled={busy}
@@ -602,15 +693,28 @@ function App() {
                 <button
                   className="plain"
                   disabled={busy}
-                  onClick={() => send("my usual")}
+                  onClick={() => send("order again")}
                 >
                   Find my last meal
+                </button>
+              )}
+              {user.orders.filter((o: any) => o.status !== "CANCELLED").length >
+                1 && (
+                <button
+                  className="plain"
+                  disabled={busy}
+                  onClick={() => send("my usual")}
+                >
+                  My usual
                 </button>
               )}
               {user.orders.map((o: any) => (
                 <Order
                   key={o.order_id}
                   initial={o}
+                  notify={(body) =>
+                    setMessages((prev) => [...prev, { from: "Genie", body }])
+                  }
                   refresh={refresh}
                   fail={setError}
                 />

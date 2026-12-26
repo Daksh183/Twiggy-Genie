@@ -1,3 +1,4 @@
+import { requestedDish } from "../contracts/preferences.ts";
 import { randomUUID } from "node:crypto";
 import {
   menu,
@@ -72,9 +73,9 @@ export function catalogue(state: State, f: Filter, restaurantId?: string) {
     )
       continue;
     const mins = travel(r, p);
-    const match = [r.name, r.cuisine, r.id].some((v) =>
-      v.toLowerCase().includes(query),
-    );
+    const match =
+      !requestedDish(query) &&
+      [r.name, r.cuisine, r.id].some((v) => v.toLowerCase().includes(query));
     const items = dishes
       .filter(
         (d) =>
