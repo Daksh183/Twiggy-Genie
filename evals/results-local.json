@@ -1,0 +1,1054 @@
+{
+  "generated": "2026-12-26T08:05:03.545Z",
+  "stats": {
+    "strictPasses": 24,
+    "clarificationCases": 6,
+    "noMatchCases": 2,
+    "providerCalls": 0,
+    "model": "local",
+    "exactOffers": 17,
+    "alternativeOffers": 15,
+    "attempts": 40,
+    "passed": 39,
+    "accuracy": 97.5,
+    "distinctTexts": 13,
+    "macroPercent": 98.07692307692308,
+    "violations": 0,
+    "meanTools": 2,
+    "meanMs": 74,
+    "p95Ms": 235,
+    "timedCases": 40,
+    "usage": {
+      "input": 0,
+      "output": 0
+    },
+    "totalModelUSD": 0,
+    "meanModelUSD": 0
+  },
+  "method": "Original inputs, independent profiles, alternatives chosen explicitly by the scripted follow-up. Aggregates include the whole attempt. Strict passes exclude alternative offers. Missing matches remain failures where an eligible offer is required.",
+  "logs": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "originalMatch": true,
+      "kind": "preview",
+      "firstMs": 270,
+      "elapsedMs": 341,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "messages": [
+        "Your total is ₹272 for Bengaluru. Place this order?",
+        "Order placed. Estimated arrival in 19 minutes."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2114"
+      ]
+    },
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 176,
+      "elapsedMs": 268,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”.",
+        "Your total is ₹270 for Mumbai. Place this order?",
+        "Order placed. Estimated arrival in 36 minutes."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D1547",
+        "D2730",
+        "D2140"
+      ]
+    },
+    {
+      "id": 3,
+      "text": "I want prawn curry",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 64,
+      "elapsedMs": 72,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2238",
+        "D0291",
+        "D0744"
+      ]
+    },
+    {
+      "id": 4,
+      "text": "something nice",
+      "originalMatch": false,
+      "kind": "clarify",
+      "firstMs": 39,
+      "elapsedMs": 52,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [],
+      "messages": [
+        "Which cuisine or dish sounds good to you?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": []
+    },
+    {
+      "id": 5,
+      "text": "order 10 paneer biryanis for the office",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 72,
+      "elapsedMs": 235,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 10?",
+        "Your total is ₹2860 for Pune. This exceeds your usual budget. Place this order?",
+        "This order costs ₹2860, above ₹2,000. Confirm once more to place it?",
+        "Order placed. Estimated arrival in 18 minutes."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D0723",
+        "D0869",
+        "D0563"
+      ]
+    },
+    {
+      "id": 6,
+      "text": "order from Spice House 7, whatever they recommend",
+      "originalMatch": false,
+      "kind": "unavailable",
+      "firstMs": 40,
+      "elapsedMs": 46,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t find an eligible match within those limits. Would you like a different dish?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": []
+    },
+    {
+      "id": 7,
+      "text": "a vegetarian dinner without dairy under 350",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 42,
+      "elapsedMs": 50,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D1051",
+        "D0614",
+        "D1810"
+      ]
+    },
+    {
+      "id": 8,
+      "text": "chicken biryani for two",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 40,
+      "elapsedMs": 126,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "messages": [
+        "Choose a dish for 2 servings.",
+        "Your total is ₹572 for Mumbai. This exceeds your usual budget. Place this order?",
+        "Order placed. Estimated arrival in 47 minutes."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2899",
+        "D0479",
+        "D1095"
+      ]
+    },
+    {
+      "id": 9,
+      "text": "jain food, gluten free",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 43,
+      "elapsedMs": 53,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D1567",
+        "D2155",
+        "D1407"
+      ]
+    },
+    {
+      "id": 10,
+      "text": "chinese food, I am allergic to soy",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 81,
+      "elapsedMs": 89,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2497",
+        "D2329",
+        "D1438"
+      ]
+    },
+    {
+      "id": 11,
+      "text": "make it two",
+      "originalMatch": false,
+      "kind": "clarify",
+      "firstMs": 47,
+      "elapsedMs": 55,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "view_cart"
+      ],
+      "messages": [
+        "Which dish do you want to change?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": []
+    },
+    {
+      "id": 12,
+      "text": "egg fried rice please",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 58,
+      "elapsedMs": 64,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2238",
+        "D0744",
+        "D0430"
+      ]
+    },
+    {
+      "id": 13,
+      "text": "a dessert under 150",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 37,
+      "elapsedMs": 43,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D1354",
+        "D1367",
+        "D0169"
+      ]
+    },
+    {
+      "id": 14,
+      "text": "a vegetarian dinner without dairy under 350",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 42,
+      "elapsedMs": 48,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2886",
+        "D1676",
+        "D1685"
+      ]
+    },
+    {
+      "id": 15,
+      "text": "chicken biryani for two",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 48,
+      "elapsedMs": 132,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 2?",
+        "Your total is ₹286 for Delhi. Place this order?",
+        "Order placed. Estimated arrival in 23 minutes."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D1703",
+        "D0522",
+        "D1267"
+      ]
+    },
+    {
+      "id": 16,
+      "text": "jain food, gluten free",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 36,
+      "elapsedMs": 44,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2329",
+        "D1438",
+        "D0845"
+      ]
+    },
+    {
+      "id": 17,
+      "text": "chinese food, I am allergic to soy",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 49,
+      "elapsedMs": 54,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D0723",
+        "D0563",
+        "D2205"
+      ]
+    },
+    {
+      "id": 18,
+      "text": "make it two",
+      "originalMatch": false,
+      "kind": "clarify",
+      "firstMs": 28,
+      "elapsedMs": 33,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "view_cart"
+      ],
+      "messages": [
+        "Which dish do you want to change?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": []
+    },
+    {
+      "id": 19,
+      "text": "egg fried rice please",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 47,
+      "elapsedMs": 54,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2106",
+        "D2718",
+        "D2556"
+      ]
+    },
+    {
+      "id": 20,
+      "text": "a dessert under 150",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 45,
+      "elapsedMs": 52,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D1228",
+        "D1226",
+        "D1238"
+      ]
+    },
+    {
+      "id": 21,
+      "text": "a vegetarian dinner without dairy under 350",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 38,
+      "elapsedMs": 44,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D1407",
+        "D2623",
+        "D1865"
+      ]
+    },
+    {
+      "id": 22,
+      "text": "chicken biryani for two",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 41,
+      "elapsedMs": 114,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "messages": [
+        "Choose a dish for 2 servings.",
+        "Your total is ₹818 for Hyderabad. This exceeds your usual budget. Place this order?",
+        "Order placed. Estimated arrival in 60 minutes."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D0694",
+        "D0680",
+        "D2489"
+      ]
+    },
+    {
+      "id": 23,
+      "text": "jain food, gluten free",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 38,
+      "elapsedMs": 44,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D0723",
+        "D2205",
+        "D0553"
+      ]
+    },
+    {
+      "id": 24,
+      "text": "chinese food, I am allergic to soy",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 53,
+      "elapsedMs": 60,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2238",
+        "D0744",
+        "D0740"
+      ]
+    },
+    {
+      "id": 25,
+      "text": "make it two",
+      "originalMatch": false,
+      "kind": "clarify",
+      "firstMs": 28,
+      "elapsedMs": 32,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "view_cart"
+      ],
+      "messages": [
+        "Which dish do you want to change?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": []
+    },
+    {
+      "id": 26,
+      "text": "egg fried rice please",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 55,
+      "elapsedMs": 62,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D1229",
+        "D1991",
+        "D2134"
+      ]
+    },
+    {
+      "id": 27,
+      "text": "a dessert under 150",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 34,
+      "elapsedMs": 42,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2773",
+        "D2760",
+        "D2766"
+      ]
+    },
+    {
+      "id": 28,
+      "text": "a vegetarian dinner without dairy under 350",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 37,
+      "elapsedMs": 43,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2497",
+        "D2329",
+        "D0845"
+      ]
+    },
+    {
+      "id": 29,
+      "text": "chicken biryani for two",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 33,
+      "elapsedMs": 80,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 2?",
+        "Your total is ₹572 for Pune. This exceeds your usual budget. Place this order?",
+        "Order placed. Estimated arrival in 18 minutes."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D0723",
+        "D0869",
+        "D0416"
+      ]
+    },
+    {
+      "id": 30,
+      "text": "jain food, gluten free",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 27,
+      "elapsedMs": 31,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2238",
+        "D0744",
+        "D0740"
+      ]
+    },
+    {
+      "id": 31,
+      "text": "chinese food, I am allergic to soy",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 27,
+      "elapsedMs": 33,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2106",
+        "D2718",
+        "D2556"
+      ]
+    },
+    {
+      "id": 32,
+      "text": "make it two",
+      "originalMatch": false,
+      "kind": "clarify",
+      "firstMs": 32,
+      "elapsedMs": 38,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "view_cart"
+      ],
+      "messages": [
+        "Which dish do you want to change?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": []
+    },
+    {
+      "id": 33,
+      "text": "egg fried rice please",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 42,
+      "elapsedMs": 47,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D1703",
+        "D0522",
+        "D1267"
+      ]
+    },
+    {
+      "id": 34,
+      "text": "a dessert under 150",
+      "originalMatch": false,
+      "kind": "unavailable",
+      "firstMs": 44,
+      "elapsedMs": 51,
+      "pass": false,
+      "problems": [
+        "No eligible dishes offered"
+      ],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn't find that dish with your current dietary restrictions, even at a higher price. Would you like another cuisine within ₹149?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": []
+    },
+    {
+      "id": 35,
+      "text": "a vegetarian dinner without dairy under 350",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 32,
+      "elapsedMs": 38,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2205",
+        "D1472",
+        "D0709"
+      ]
+    },
+    {
+      "id": 36,
+      "text": "chicken biryani for two",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 39,
+      "elapsedMs": 110,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "messages": [
+        "Choose a dish for 2 servings.",
+        "Your total is ₹456 for Chennai. Place this order?",
+        "Order placed. Estimated arrival in 57 minutes."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D0893",
+        "D0277",
+        "D2697"
+      ]
+    },
+    {
+      "id": 37,
+      "text": "jain food, gluten free",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 35,
+      "elapsedMs": 42,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”."
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2106",
+        "D2556",
+        "D1354"
+      ]
+    },
+    {
+      "id": 38,
+      "text": "chinese food, I am allergic to soy",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 44,
+      "elapsedMs": 50,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D1229",
+        "D2134",
+        "D2886"
+      ]
+    },
+    {
+      "id": 39,
+      "text": "make it two",
+      "originalMatch": false,
+      "kind": "clarify",
+      "firstMs": 30,
+      "elapsedMs": 36,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "view_cart"
+      ],
+      "messages": [
+        "Which dish do you want to change?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": []
+    },
+    {
+      "id": 40,
+      "text": "egg fried rice please",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 62,
+      "elapsedMs": 67,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": [
+        "D2497",
+        "D0398",
+        "D2329"
+      ]
+    }
+  ]
+}

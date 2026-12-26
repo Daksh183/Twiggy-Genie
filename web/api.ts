@@ -1,0 +1,38 @@
+import { parseEvents } from "../contracts/events.ts";
+export async function api(
+  path: string,
+  body?: object,
+  method = body ? "POST" : "GET",
+) {
+  const res = await fetch("/api/" + path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error ?? "Could not complete this request.");
+  return data;
+}
+export async function chat(text: string, trace: (s: string) => void) {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  if (!res.ok) throw Error((await res.json()).error);
+  let result;
+  const tools: string[] = [];
+  for await (const event of parseEvents(res)) {
+    if (event.error) throw Error(event.error);
+    if (event.tool) {
+      tools.push(event.tool);
+      trace(event.tool.replaceAll("_", " "));
+    }
+    if (event.result) result = event.result;
+  }
+  if (!result)
+    throw Error(
+      "The response was interrupted. Check your cart before retrying.",
+    );
+  return { ...result, tools };
+}

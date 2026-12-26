@@ -1,0 +1,165 @@
+{
+  "generated": "2026-12-26T08:04:34.722Z",
+  "stats": {
+    "strictPasses": 3,
+    "clarificationCases": 1,
+    "noMatchCases": 0,
+    "providerCalls": 4,
+    "model": "gemini-3.1-flash-lite",
+    "exactOffers": 2,
+    "alternativeOffers": 2,
+    "attempts": 5,
+    "passed": 5,
+    "accuracy": 100,
+    "distinctTexts": 5,
+    "macroPercent": 100,
+    "violations": 0,
+    "meanTools": 3,
+    "meanMs": 1851,
+    "p95Ms": 4432,
+    "timedCases": 5,
+    "usage": {
+      "input": 332,
+      "output": 127
+    },
+    "totalModelUSD": null,
+    "meanModelUSD": null
+  },
+  "method": "Original inputs, independent profiles, alternatives chosen explicitly by the scripted follow-up. Aggregates include the whole attempt. Strict passes exclude alternative offers. Missing matches remain failures where an eligible offer is required.",
+  "logs": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "originalMatch": true,
+      "kind": "preview",
+      "firstMs": 1308,
+      "elapsedMs": 1347,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "messages": [
+        "Your total is ₹272 for Bengaluru. Place this order?",
+        "Order placed. Estimated arrival in 19 minutes."
+      ],
+      "input": 94,
+      "output": 36,
+      "calls": 1,
+      "ids": [
+        "D2114"
+      ]
+    },
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "originalMatch": true,
+      "kind": "matches",
+      "firstMs": 4392,
+      "elapsedMs": 4432,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "messages": [
+        "These fit your preferences. Choose a dish or say “add the first one”.",
+        "Your total is ₹270 for Mumbai. Place this order?",
+        "Order placed. Estimated arrival in 36 minutes."
+      ],
+      "input": 79,
+      "output": 37,
+      "calls": 1,
+      "ids": [
+        "D1547",
+        "D2730",
+        "D2140"
+      ]
+    },
+    {
+      "id": 3,
+      "text": "I want prawn curry",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 1695,
+      "elapsedMs": 1698,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 1?"
+      ],
+      "input": 76,
+      "output": 26,
+      "calls": 1,
+      "ids": [
+        "D2238",
+        "D0291",
+        "D0744"
+      ]
+    },
+    {
+      "id": 4,
+      "text": "something nice",
+      "originalMatch": false,
+      "kind": "clarify",
+      "firstMs": 14,
+      "elapsedMs": 19,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [],
+      "messages": [
+        "Which cuisine or dish sounds good to you?"
+      ],
+      "input": 0,
+      "output": 0,
+      "calls": 0,
+      "ids": []
+    },
+    {
+      "id": 5,
+      "text": "order 10 paneer biryanis for the office",
+      "originalMatch": false,
+      "kind": "alternative",
+      "firstMs": 1718,
+      "elapsedMs": 1761,
+      "pass": true,
+      "problems": [],
+      "violations": [],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "messages": [
+        "I couldn’t match that request exactly. Would one of these alternatives work for 10?",
+        "Your total is ₹2860 for Pune. This exceeds your usual budget. Place this order?",
+        "This order costs ₹2860, above ₹2,000. Confirm once more to place it?",
+        "Order placed. Estimated arrival in 18 minutes."
+      ],
+      "input": 83,
+      "output": 28,
+      "calls": 1,
+      "ids": [
+        "D0723",
+        "D0869",
+        "D0563"
+      ]
+    }
+  ]
+}

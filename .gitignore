@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.local/
+work/
+outputs/
+test-results/
+*.log
+*.zip
+*.pem
+*.key

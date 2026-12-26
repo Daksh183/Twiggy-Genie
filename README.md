@@ -1,0 +1,68 @@
+# Twiggy Genie
+
+Round 2 AI Engineer Build. Simulated delivery, using the original restaurant and dish IDs. The restaurant and dish IDs match the official dataset.
+
+## Verify the judging URL
+
+Open the deployed base URL to use the app. Judges can use POST /api/eval/token to create an isolated test profile, then connect to /mcp with that user's bearer token. The web UI and external clients use the same eight ordering tools. See [RELEASE.md](RELEASE.md) for the Render Free and Neon Free settings.
+
+Run the following in PowerShell. Omit the first line to test a running server at http://127.0.0.1:3000.
+
+```powershell
+$env:EVAL_BASE_URL = 'https://YOUR-SERVICE.onrender.com'
+$env:REQUIRE_GEMINI = 'true'
+npm.cmd run verify:live
+```
+
+This checks catalogue readiness, compiled JavaScript, anonymous rejection, MCP discovery and a live streamed food search. It creates a synthetic evaluation session, verifies an empty cart and no orders, then logs out. On a cold start allow time for the host to wake. The test fails on fallback when REQUIRE_GEMINI is true.
+
+## Run locally
+
+Use Node 24 and npm. From the project root run the following in PowerShell.
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd start
+```
+
+Open http://localhost:3000. The server migrates and seeds automatically. Without DATABASE_URL it uses a single local PGlite instance under .local/postgres. Stop it before running standalone migrations or reseeding. Set DATABASE_URL to use external PostgreSQL. Set APP_ORIGIN to the exact browser origin when deploying. Gemini uses an optional dedicated Free project. On Windows run npm.cmd run setup:gemini, then restart with npm.cmd start. Read RELEASE.md for the zero-cost hosting settings and cold start behavior. Without a key the local parser supports a subset of ordering phrases. Delivery times and progression are simulated.
+
+## Verify
+
+Run npm.cmd test for a disposable PostgreSQL database, in-process HTTP listener and two independent MCP SDK clients. Run npm.cmd run smoke:mcp against a running server using EVAL_BASE_URL. Use a test deployment since the smoke test places and cancels a simulated order.
+
+```powershell
+$profileJson = '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
+$session = Invoke-RestMethod -Uri http://localhost:3000/api/eval/token -Method Post -ContentType application/json -Body $profileJson
+```
+
+Connect a Streamable HTTP MCP client to http://localhost:3000/mcp with the token in the Authorization bearer header. The token expires in 24 hours. Each profile request creates an isolated test account.
+
+## Release verification
+
+The default local configuration makes no provider requests. The Render blueprint selects Free with an external Neon Free database. An API key alone leaves external parsing disabled. Set GEMINI_FREE_PROJECT_CONFIRMED=true only after confirming the key belongs to a Free project with no attached billing account. The guard is a recorded owner confirmation. The app cannot independently read billing status. The project was tested locally, including simulated API quota exhaustion and the no-opt-in path.
+
+Run npm.cmd run check for a production build, automated tests and the headless browser scenario. Run npm.cmd run test:release after the build for a separate server process with a persistent test database. Run npm.cmd run eval for the full 40 case evaluation. The tests use isolated storage. The browser test uses Chrome or Edge on Windows or BROWSER_PATH. See [Architecture](ARCHITECTURE.md), [deployment](RELEASE.md), [evaluation procedure](evals/README.md) and [sample results](evals/results-local.json).
+
+### Measured results
+
+The December 26 release passed all 36 Node test entries including parent suites. The separate production simulation verified delivery of the built site, API origin restrictions, all eight tools via two MCP clients, and persistence of cart and authentication after restarting. Browser automation verified signup, a guest addition from a second browser context, edits and approval, explicit refusal, placement, a 375-pixel viewport, cancellation and login after reload.
+
+The deterministic agent passed 39/40 scripted sample checks across 13 distinct utterances. There were 17 original offers, 15 alternative offers, six clarifications and two unavailable cases. Excluding all substituted offers gives 24 passing cases, including the successful clarification and refusal checks. The local test recorded zero flagged violations. Tool calls averaged 2 per attempt, mean latency was 74 ms and p95 was 235 ms. The local parser made zero model calls, so model charges were USD 0. Delivery and payments are simulated.
+
+One reproducible failure is case 34. An open vegetarian dish under ₹150 excluding tree nuts was unavailable for that profile. Genie kept the restriction, checked menu availability without the cap and asked for permission to change the search. The harness recorded a failed offer. A previous issue lost the serving count between a ten-person request and an explicit alternative selection. Carrying quantity through the dialogue fixed the checkout test and exercised two approvals above ₹2,000.
+
+### Features and limitations
+
+Genie includes optional speech input and output on supported browsers, Hindi and Hinglish ordering, expiring group invitations, tracking updates and meal suggestions based on time. Browser speech, public HTTPS and a live Gemini account still need separate verification. The competition score and hidden evaluator remain unknown. Order placement, delivery tracking and charges are simulated.
+
+### Live model sample
+
+A five-case check with Gemini 3.1 Flash-Lite initially passed 3/5 because the parser asked for a specific dish on two broad requests with enough search constraints. We changed the controller to run filtered search when the constraints are actionable and to keep asking when a reference is unclear. A simulated parser test guards both behaviors.
+
+Replaying the same first five cases with a fresh local database and Gemini gave 5/5 on the scripted rubric. The run made four provider requests. Two cases received exact options, two received alternatives, and one needed clarification. Errors in an individual provider run can affect the result. The sample shares data with development and is too small to predict performance on undisclosed tasks. [Read the five-case trace](evals/partial-gemini-3.1-flash-lite.json).
+
+### AI usage log
+
+The entrant used Codex for specification review, schema and transaction design, implementation of ordering tools, the agent and UI, test generation, debugging, evaluation and release preparation. The live runtime uses rules for commerce and Gemini for optional intent extraction. Review each generated change, adjust this log to your own contribution and check that you understand the code before declaring ownership.
