@@ -1,3 +1,10 @@
+import {
+  BillSplit,
+  Compare,
+  BudgetGap,
+  type SearchPanel,
+  type Gap,
+} from "./Compare";
 import { mealAt } from "../contracts/preferences";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -128,6 +135,8 @@ function App() {
   const [settings, setSettings] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [comparison, setComparison] = useState<SearchPanel>();
+  const [gap, setGap] = useState<Gap>();
   const [quote, setQuote] = useState<any>();
   const [warning, setWarning] = useState("");
   const [engine, setEngine] = useState("");
@@ -216,17 +225,21 @@ function App() {
     setWarning("");
     setAdvanced(false);
     setSuggestions([]);
+    setComparison(undefined);
+    setGap(undefined);
     setQuote(undefined);
     setError("");
     setInput("");
   };
-  async function send(text: string) {
+  async function send(text: string, label?: string) {
     if (busy || listening || !text.trim()) return;
     setBusy(true);
     setInput("");
-    setMessages((x) => [...x, { from: "You", body: text }]);
+    setMessages((x) => [...x, { from: "You", body: label ?? text }]);
     setError("");
     setSuggestions([]);
+    setComparison(undefined);
+    setGap(undefined);
     setQuote(undefined);
     try {
       const result = await chat(text, setTrace, setPartial);
@@ -236,6 +249,8 @@ function App() {
         { from: "Genie", body: result.message, tools: result.tools },
       ]);
       setSuggestions(result.options ?? []);
+      setComparison(result.comparison);
+      setGap(result.budgetGap);
       setQuantity(result.quantity ?? 1);
       setQuote(result.preview);
       setAdvanced(
@@ -286,6 +301,8 @@ function App() {
         cart_version: user.cart.cart_version,
       });
       setSuggestions([]);
+      setComparison(undefined);
+      setGap(undefined);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -304,7 +321,7 @@ function App() {
   }
   const meal = mealAt();
   const prompts = [
-    "Spicy veg under ₹300",
+    "Veg under ₹400 in 45 minutes",
     "Dosa without dairy",
     "Suggest a " + meal,
     "Biryani for two",
@@ -443,6 +460,18 @@ function App() {
               </div>
             )}
             {engine && <small className="source">{engine}</small>}
+            {gap && (
+              <BudgetGap gap={gap} send={send} busy={busy || listening} />
+            )}
+            {comparison && suggestions.length > 0 && (
+              <Compare
+                key={comparison.ref}
+                panel={comparison}
+                quantity={quantity}
+                busy={busy || listening}
+                send={send}
+              />
+            )}
             <div className="suggestions">
               {suggestions.map((d, i) => (
                 <button
@@ -487,6 +516,7 @@ function App() {
                 <p>
                   Deliver to {quote.destination} · ₹{quote.total}
                 </p>
+                <BillSplit key={quote.cart_version} total={quote.total} />
                 {quote.over_budget && (
                   <p className="notice">
                     Completing this order approves ₹{quote.total}, above your

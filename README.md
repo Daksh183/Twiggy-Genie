@@ -47,9 +47,9 @@ Run npm.cmd run check for a production build, automated tests and the headless b
 
 ### Measured results
 
-The December 26 release passed all 41 Node test entries including parent suites. The separate production simulation verified delivery of the built site, API origin restrictions, all eight tools via two MCP clients, and persistence of cart and authentication after restarting. Browser automation verified signup, a guest addition from a second browser context, edits and approval, explicit refusal, placement, a 375-pixel viewport, cancellation and login after reload.
+The comparison release passed all 43 Node test entries including parent suites. The separate production simulation verified delivery of the built site, API origin restrictions, all eight tools via two MCP clients, and persistence of cart and authentication after restarting. Browser automation verified menu comparison, budget changes, bill splitting, signup, a guest addition from a second browser context, edits and approval, explicit refusal, placement, a 375-pixel viewport, cancellation and login after reload.
 
-The deterministic agent passed 39/40 scripted sample checks across 13 distinct utterances. There were 17 original offers, 15 alternative offers, six clarifications and two unavailable cases. Excluding all substituted offers gives 24 passing cases, including the successful clarification and refusal checks. The local test recorded zero flagged violations. Tool calls averaged 2 per attempt, mean latency was 74 ms and p95 was 235 ms. The local parser made zero model calls, so model charges were USD 0. Delivery and payments are simulated.
+The deterministic agent passed 39/40 scripted sample checks across 13 distinct utterances. There were 17 original offers, 15 alternative offers, six clarifications and two unavailable cases. Excluding all substituted offers gives 24 passing cases, including the successful clarification and refusal checks. The local test recorded zero flagged violations. See the saved results for the timing of the original sample run. The local parser made zero model calls, so model charges were USD 0. Delivery and payments are simulated.
 
 One reproducible failure is case 34. An open vegetarian dish under ₹150 excluding tree nuts was unavailable for that profile. Genie kept the restriction, checked menu availability without the cap and asked for permission to change the search. The harness recorded a failed offer. A previous issue lost the serving count between a ten-person request and an explicit alternative selection. Carrying quantity through the dialogue fixed the checkout test and exercised two approvals above ₹2,000.
 
@@ -66,6 +66,14 @@ Replaying the same first five cases with a fresh local database and Gemini gave 
 ### AI usage log
 
 The entrant used Codex for specification review, schema and transaction design, implementation of ordering tools, the agent and UI, test generation, debugging, evaluation and release preparation. The live runtime uses rules for commerce and Gemini for optional intent extraction. Review each generated change, adjust this log to your own contribution and check that you understand the code before declaring ownership.
+
+## Recording demo · compare, recover and split
+
+1. In a fresh Bengaluru vegetarian chat, type **Veg under ₹500**. Click **Compare offers** (the count depends on your profile). Drag the budget to zero, restore the results and switch between Price and Speed. Pick an offer and check its allergens. The comparison uses eligible dishes from open restaurants, the original serving count and the menu’s simulated delivery estimates. It ranks offers inside your search. Moving a slider does not change your saved profile or remove a hard restriction.
+2. Add a dish, expand **Split the bill** and choose three people. Whole rupees are distributed so the shares sum exactly to the preview. One host still approves the full simulated order. Go back to decline.
+3. With an empty cart, set Hyderabad, vegetarian and a tree nut exclusion. Ask **a dessert under ₹150**. The lowest eligible local total is ₹184 for another dish. Under ₹150 means ₹149 at most in this integer-priced menu. Show the ₹35 gap, then choose to search other dishes up to ₹184. The order still needs selection and checkout approval.
+
+The comparison reference belongs to a single user and expires on the next chat turn. The server resolves the selected dish against its own results and calls the existing cart and preview tools. Replaying a selection cannot place an order. The price and time controls filter this view only.
 
 ## Live feature checks
 

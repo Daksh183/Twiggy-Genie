@@ -43,6 +43,51 @@ try {
     await page.getByLabel("Delivery city").selectOption("Bengaluru");
     await button("Create account").click();
     await expect(button("New chat")).toBeVisible();
+    await send("Dosa under ₹20");
+    const rescue = page.locator(".price-gap button");
+    await expect(rescue).toBeVisible();
+    await expect(page.locator(".dish")).toHaveCount(0);
+    await rescue.click();
+    await expect(page.locator(".dish").first()).toBeVisible();
+    await expect(page.locator(".count")).toHaveText("0");
+    await button("New chat").click();
+    await expect(page.locator(".welcome")).toBeVisible();
+    await send("Veg under ₹500");
+    await page.getByRole("button", { name: /Compare [0-9]+ offers/ }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 810 });
+    await expect
+      .poll(() =>
+        page.locator("dialog").evaluate((e) => e.scrollWidth - e.clientWidth),
+      )
+      .toBeLessThanOrEqual(1);
+    await button("Price").click();
+    await page.getByRole("slider", { name: "Comparison budget" }).press("Home");
+    await expect(button("Restore search results")).toBeVisible();
+    await button("Restore search results").click();
+    await page.setViewportSize({ width: 1300, height: 850 });
+    await page.getByRole("button", { name: /Add to cart · ₹/ }).click();
+    await expect(page.locator(".review")).toBeVisible();
+    await page.getByText("Split the bill", { exact: true }).click();
+    await page.getByLabel("People", { exact: true }).selectOption("3");
+    const shares = page.locator(".share-pills span");
+    await expect(shares).toHaveCount(3);
+    const amounts = (await shares.locator("b").allTextContents()).map((t) =>
+      Number(t.replace(/[^0-9]/g, "")),
+    );
+    const cartPrice = Number(
+      (await page.locator(".line b").first().innerText()).replace(
+        /[^0-9]/g,
+        "",
+      ),
+    );
+    expect(amounts.reduce((n, x) => n + x, 0)).toBe(cartPrice);
+    expect(Math.max(...amounts) - Math.min(...amounts)).toBeLessThanOrEqual(1);
+    await button("Go back").click();
+    await page.locator(".quantity button").first().click();
+    await expect(page.locator(".count")).toHaveText("0");
+    await button("New chat").click();
+    await expect(page.locator(".welcome")).toBeVisible();
     await send("Dosa");
     await page.locator(".dish").first().click();
     await expect(page.locator(".review")).toBeVisible();

@@ -416,6 +416,55 @@ test("Independent ordering scenarios", async (t) => {
         assert.equal((await call("view_cart", {})).items.length, 0);
       },
     );
+    await t.test(
+      "Compare real search results, preview exactly the chosen dish and reject replay",
+      async () => {
+        const { request, call } = await run();
+        const res = await request("veg under 500");
+        const panel = res.comparison;
+        assert.ok(panel.dishes.length > 3);
+        assert.ok(
+          panel.dishes.every((c: any) => c.veg_type === "veg" && c.price < 500),
+        );
+        const pick = panel.dishes.find(
+          (c: any) => !res.options.some((o: any) => o.id === c.id),
+        );
+        const command = "pick match " + panel.ref + " " + pick.id;
+        const first = await request(command);
+        assert.equal(first.preview.items[0].id, pick.id);
+        assert.equal(first.preview.total, pick.price);
+        const replay = await request(command);
+        assert.equal(replay.kind, "clarify");
+        assert.equal((await call("view_cart", {})).total, pick.price);
+        assert.ok(!(await request("yes")).order);
+      },
+    );
+    await t.test(
+      "Budget recovery checks the whole city without silently changing a hard limit",
+      async () => {
+        const { ask, call } = await run({
+          city: "Hyderabad",
+          allergens: ["tree_nut"],
+        });
+        const unavailable = await ask("a dessert under 150");
+        assert.equal(unavailable.budgetGap?.limit, 149, unavailable.message);
+        const minimum = unavailable.budgetGap.minimum;
+        assert.ok(minimum > 149);
+        assert.ok(!unavailable.options?.length);
+        assert.equal((await call("view_cart", {})).total, 0);
+        const fresh = await ask("up to " + minimum);
+        assert.ok(fresh.options?.length, fresh.message);
+        assert.ok(
+          fresh.options.every(
+            (d: any) =>
+              d.price <= minimum &&
+              d.veg_type === "veg" &&
+              !d.allergens.includes("tree_nut"),
+          ),
+        );
+        assert.equal((await call("view_cart", {})).total, 0);
+      },
+    );
   } finally {
     await close();
   }

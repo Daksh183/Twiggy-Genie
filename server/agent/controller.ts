@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   mealFor,
   mealScore,
@@ -22,6 +23,7 @@ type Option = {
   veg_type: string;
 };
 type Context = {
+  comparison?: { ref: string; dishes: Option[] };
   options: Option[];
   limits: Record<string, unknown>;
   quantity?: number;
@@ -216,14 +218,17 @@ export async function turn(
       kind: "clarify",
     };
   }
-  if (
-    resume &&
-    /^(?:under |below |within |up to |budget |max )?\d+$/.test(text)
-  ) {
+  const retryLimit =
+    resume && /^(?:(?:under|below|within|up to|budget|max) )?\d+$/.test(text)
+      ? resume
+      : undefined;
+  if (retryLimit) {
     text =
       "find " +
-      (resume.quantity > 1 ? "for " + resume.quantity + " servings " : "") +
-      resume.query +
+      (retryLimit.quantity > 1
+        ? "for " + retryLimit.quantity + " servings "
+        : "") +
+      retryLimit.query +
       " " +
       (/^\d+$/.test(text) ? "up to " : "") +
       text;
@@ -252,6 +257,32 @@ export async function turn(
       { preview },
     );
   };
+  // Expire comparisons after one turn. Resolve the opaque reference before
+  // intent parsing so a price, serving count or dish cannot come from the client.
+  const panel = ctx.comparison;
+  delete ctx.comparison;
+  const selection = raw.trim().split(/\s+/);
+  if (/^pick match\b/i.test(raw.trim())) {
+    ctx.pending = undefined;
+    const chosen =
+      panel && panel.ref === selection[2] && selection.length === 4
+        ? panel.dishes.find((item) => item.id === selection[3])
+        : undefined;
+    if (!chosen)
+      return {
+        kind: "clarify",
+        message: "That comparison expired. Please repeat the search.",
+      };
+    await call("add_to_cart", {
+      dish_id: chosen.id,
+      quantity: ctx.quantity ?? 1,
+      diet: ctx.limits.diet,
+      allergens: ctx.limits.allergens,
+      max_total: ctx.limits.max_total,
+    });
+    ctx.options = [];
+    return quote();
+  }
   if (/^yes (?:but|except|and|with|without|if)\b/.test(text))
     text = text.replace(/^yes (?:but |except |and )?/, "");
   if (/^(yes|confirm|haan|ha|place order|yes please|ok confirm)$/.test(text)) {
@@ -711,8 +742,10 @@ export async function turn(
   }
   const explicitDish = requestedDish(text);
   const meal = mealFor(text);
-  const parsed = await extract(text, oldOptions).catch(() => undefined);
-  const providerFallback = Boolean(enabledKey() && !parsed);
+  const parsed = retryLimit
+    ? undefined
+    : await extract(text, oldOptions).catch(() => undefined);
+  const providerFallback = Boolean(!retryLimit && enabledKey() && !parsed);
   const meta = {
     usage: parsed?.usage,
     parser: providerFallback ? "local fallback" : parsed ? "gemini" : "local",
@@ -732,6 +765,7 @@ export async function turn(
       text,
     );
   const query =
+    retryLimit?.query ||
     ((moreChoices || refine) && ctx.previousSearch) ||
     explicitDish ||
     dishName ||
@@ -778,7 +812,7 @@ export async function turn(
   const quantity = Number(
     swapQuantity ??
       servings ??
-      resume?.quantity ??
+      retryLimit?.quantity ??
       text.match(
         /(?:order|add|get) (\d+)\b(?! (?:minutes?|mins?|rupees?|rs)\b)/,
       )?.[1] ??
@@ -837,7 +871,7 @@ export async function turn(
       "Which allergens should I exclude before suggesting dishes?",
       { kind: "clarify", ...meta },
     );
-  const search = { ...filters };
+  const search: Record<string, any> = { ...filters, limit: 20 };
   if (filters.max_total !== undefined)
     search.max_price = Math.min(
       filters.max_price ?? Infinity,
@@ -877,33 +911,82 @@ export async function turn(
       filters.max_total !== undefined &&
       filters.query &&
       !named &&
-      !ctx.editTarget
+      !ctx.editTarget &&
+      !moreChoices
     ) {
-      const broader = await call("search_restaurants", {
-        ...filters,
-        max_total: undefined,
-      });
-      const totals = broader.restaurants.flatMap((r: any) =>
-        r.dishes.map((d: Option) => d.price * quantity),
-      );
-      ctx.followUp = { query: filters.query, quantity };
-      if (totals.length)
+      // Keep all non-budget filters, including restrictions saved on the cart.
+      // A price floor is information only. It is never an offer or an approval.
+      const scan = async (query?: string) => {
+        const broader = await call("search_restaurants", {
+          ...filters,
+          query,
+          limit: 20,
+          max_total: undefined,
+        });
+        return broader.restaurants
+          .flatMap((r: any) =>
+            r.dishes.map((d: Option) => ({
+              total: d.price * quantity,
+              name: d.name,
+              restaurant: r.name,
+            })),
+          )
+          .sort((a: any, b: any) => a.total - b.total);
+      };
+      const same = await scan(filters.query);
+      const local = same.length || !filters.query ? same : await scan();
+      const nearest = local[0];
+      const limit = filters.max_total;
+      if (nearest && nearest.total > limit) {
+        const broaden = !same.length;
+        ctx.followUp = {
+          query: broaden ? "" : (filters.query ?? ""),
+          quantity,
+        };
+        const subject = broaden
+          ? "No exact match. Across other dishes, the lowest eligible total"
+          : "The lowest eligible total";
+        const gap = nearest.total - limit;
         return answer(
-          "The lowest eligible total for " +
+          subject +
+            " for " +
             quantity +
             (quantity === 1 ? " serving is ₹" : " servings is ₹") +
-            Math.min(...totals) +
-            ". Your limit is ₹" +
-            filters.max_total +
-            ". Try fewer servings or enter a new limit. Your cart hasn’t changed.",
+            nearest.total +
+            ". That’s ₹" +
+            gap +
+            " above your ₹" +
+            limit +
+            " limit. Would you like to see " +
+            (broaden ? "other dishes" : "matches") +
+            " at that total? Your cart hasn’t changed.",
+          {
+            kind: "unavailable",
+            ...meta,
+            budgetGap: {
+              limit,
+              minimum: nearest.total,
+              quantity,
+              broaden,
+              example: nearest.name,
+              restaurant: nearest.restaurant,
+            },
+          },
+        );
+      }
+      if (!same.length && local.length && filters.query) {
+        return answer(
+          "That dish isn’t available with these filters. Other dishes fit ₹" +
+            limit +
+            ". Would you like another cuisine?",
           { kind: "unavailable", ...meta },
         );
-      return answer(
-        "I couldn't find that dish with your current dietary restrictions, even at a higher price. Would you like another cuisine within ₹" +
-          filters.max_total +
-          "?",
-        { kind: "unavailable", ...meta },
-      );
+      }
+      if (!local.length)
+        return answer(
+          "No open menu matches these restrictions, even without the price limit. Would you like to check a different request?",
+          { kind: "unavailable", ...meta },
+        );
     }
     return answer(
       filters.max_total !== undefined
@@ -943,6 +1026,11 @@ export async function turn(
     await call("add_to_cart", { dish_id: item.id, quantity, ...constraints });
     return { ...(await quote()), ...meta };
   }
+  // Use the same filtered, sorted menu as the conversational recommendations.
+  // Keep one current set per user, including duplicate dishes from other restaurants.
+  if (choices.length > 1 && !ctx.editTarget && !alternatives) {
+    ctx.comparison = { ref: randomUUID().slice(0, 12), dishes: choices };
+  }
   return answer(
     alternatives
       ? "I couldn’t match that request exactly. Would one of these alternatives work for " +
@@ -961,6 +1049,7 @@ export async function turn(
           : "These fit your preferences. Choose a dish or say “add the first one”.",
     {
       options: ctx.options,
+      comparison: ctx.comparison,
       quantity,
       replacement: Boolean(ctx.editTarget),
       constraints,
