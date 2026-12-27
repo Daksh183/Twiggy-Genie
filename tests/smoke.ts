@@ -18,7 +18,39 @@ const fresh = async () => {
 const a = await fresh();
 const b = await fresh();
 try {
-  assert.equal((await a.client.listTools()).tools.length, 8);
+  const { tools } = await a.client.listTools();
+  assert.deepEqual(
+    tools.map((t) => t.name).sort(),
+    [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "place_order",
+      "track_order",
+      "cancel_order",
+    ].sort(),
+  );
+  for (const tool of tools) {
+    const result = tool.outputSchema?.properties?.result as {
+      properties?: Record<string, unknown>;
+    };
+    const required: Record<string, string> = {
+      search_restaurants: "restaurants",
+      get_menu: "dishes",
+      add_to_cart: "items",
+      view_cart: "total",
+      preview_order: "confirmation_id",
+      place_order: "order_id",
+      track_order: "status",
+      cancel_order: "status",
+    };
+    assert.ok(
+      result?.properties?.[required[tool.name]],
+      "Missing structured output for " + tool.name,
+    );
+  }
   const results = await a.call("search_restaurants", { query: "dosa" });
   assert.ok(results.restaurants.length);
   const menu = await a.call("get_menu", { restaurant_id: "R001" });

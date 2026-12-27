@@ -15,11 +15,11 @@ flowchart LR
  DB -->|order status via SSE| Browser
 ```
 
-Express serves the Vite bundle, identity endpoints, the remote Streamable HTTP MCP server and browser chat. The agent uses its own SDK client with the authenticated caller’s token. Every tool derives its owner from the session digest. Secrets stay on the server. A second customer gets a new state even with identical evaluation inputs.
+Express serves the Vite bundle, identity endpoints, the remote Streamable HTTP MCP server and browser chat. The agent uses its own SDK client with the authenticated caller’s token. Every tool derives its owner from the session digest. The server publishes input and result schemas from contracts/tools.ts. The agent reads the same structured result envelope as the external MCP client. Secrets stay on the server. A second customer gets a new state even with identical evaluation inputs.
 
 The database stores profiles and versioned cart lines under a user row. Sessions point to owners. Orders store a checkout reference and an immutable pricing snapshot. The menu projection reads the original JSON at boot and discards free-form descriptions before exposing structured data. SQL seeding keeps original foreign keys. Menu searches run over the validated in-memory projection. This is practical for the 3,000 supplied dishes. Menu changes require a restart.
 
-The controller resolves option numbers, quantity edits, restrictions and confirmations in code. A configured Gemini parser supplies additional structured search details. A local parser handles common requests. Tool start events appear in the UI and server-computed facts drive replies. The user can reset search context while retaining profile exclusions. Conversations live in process memory. Use one running instance for continuity. A server restart requires a fresh preview in chat.
+The controller resolves option numbers, quantity edits, restrictions and confirmations in code. A configured Gemini parser supplies additional structured search details. A local parser handles common requests. Tool start events appear in the UI and server-computed facts drive replies. The user can reset search context while retaining profile exclusions. A swap resolves a dish by a unique cart label or position. Ambiguous edits keep a one-turn clarification linked to the cart version. The replacement search reserves the cost of the other lines and preserves the serving count. A changed cart requires a fresh selection. Conversations live in process memory. Use one running instance for continuity. A server restart requires a fresh preview in chat.
 
 ## Ordering rules
 

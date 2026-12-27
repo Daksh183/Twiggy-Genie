@@ -39,6 +39,16 @@ $session = Invoke-RestMethod -Uri http://localhost:3000/api/eval/token -Method P
 
 Connect a Streamable HTTP MCP client to http://localhost:3000/mcp with the token in the Authorization bearer header. The token expires in 24 hours. Each profile request creates an isolated test account.
 
+For the hosted service, run this PowerShell example.
+
+```powershell
+$profileJson = '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
+$baseUrl = 'https://twiggy-genie-f5es.onrender.com'
+$session = Invoke-RestMethod -Uri "$baseUrl/api/eval/token" -Method Post -ContentType application/json -Body $profileJson
+```
+
+In MCP Inspector select Streamable HTTP and enter `https://twiggy-genie-f5es.onrender.com/mcp`. Set the Authorization header to `Bearer <token>` using the value of `$session.token` from PowerShell. List tools, then call `get_menu` with `{"restaurant_id":"R001"}`. Each of the eight tools declares input and output fields. Read successful results under `structuredContent.result`. Review the total from `preview_order` before passing its `confirmation_id` to `place_order`. Editing the cart invalidates that preview.
+
 ## Release verification
 
 The default local configuration makes no provider requests. The Render blueprint selects Free with an external Neon Free database. An API key alone leaves external parsing disabled. Set GEMINI_FREE_PROJECT_CONFIRMED=true only after confirming the key belongs to a Free project with no attached billing account. The guard is a recorded owner confirmation. The app cannot independently read billing status. The project was tested locally, including simulated API quota exhaustion and the no-opt-in path.
@@ -47,15 +57,17 @@ Run npm.cmd run check for a production build, automated tests and the headless b
 
 ### Measured results
 
-The comparison release passed all 43 Node test entries including parent suites. The separate production simulation verified delivery of the built site, API origin restrictions, all eight tools via two MCP clients, and persistence of cart and authentication after restarting. Browser automation verified menu comparison, budget changes, bill splitting, signup, a guest addition from a second browser context, edits and approval, explicit refusal, placement, a 375-pixel viewport, cancellation and login after reload.
+The MCP Inspector CLI connected locally over authenticated Streamable HTTP, discovered all eight tools with structured results and returned a filtered menu for R001. The public HTTPS check on the public build verified catalogue readiness, authenticated tool discovery and streamed Gemini search. Repeat the live check after deployment.
 
-The deterministic agent passed 39/40 scripted sample checks across 13 distinct utterances. There were 17 original offers, 15 alternative offers, six clarifications and two unavailable cases. Excluding all substituted offers gives 24 passing cases, including the successful clarification and refusal checks. The local test recorded zero flagged violations. See the saved results for the timing of the original sample run. The local parser made zero model calls, so model charges were USD 0. Delivery and payments are simulated.
+The contract audit passed all 46 Node test entries including parent suites. The separate production simulation verified delivery of the built site, API origin restrictions, all eight tools via two MCP clients, and persistence of cart and authentication after restarting. Browser automation verified menu comparison, budget changes, bill splitting, signup, a guest addition from a second browser context, edits and approval, explicit refusal, placement, a 375-pixel viewport, cancellation and login after reload.
+
+The deterministic agent passed 39/40 scripted sample checks across 13 distinct utterances. There were 17 original offers, 15 alternative offers, six clarifications and two unavailable cases. Excluding all substituted offers gives 24 passing cases, including the successful clarification and refusal checks. The local test recorded zero flagged violations. The latest run averaged 2.02 tool calls and 37 ms per case, with a 70 ms p95. These local timings include scripted follow-ups. The local parser made zero model calls, so model charges were USD 0. Delivery and payments are simulated.
 
 One reproducible failure is case 34. An open vegetarian dish under ₹150 excluding tree nuts was unavailable for that profile. Genie kept the restriction, checked menu availability without the cap and asked for permission to change the search. The harness recorded a failed offer. A previous issue lost the serving count between a ten-person request and an explicit alternative selection. Carrying quantity through the dialogue fixed the checkout test and exercised two approvals above ₹2,000.
 
 ### Features and limitations
 
-Genie includes optional speech input and output on supported browsers, Hindi and Hinglish ordering, expiring group invitations, tracking updates and meal suggestions based on time. Browser speech, public HTTPS and a live Gemini account still need separate verification. The competition score and hidden evaluator remain unknown. Order placement, delivery tracking and charges are simulated.
+Genie includes optional speech input and output on supported browsers, Hindi and Hinglish ordering, expiring group invitations, tracking updates and meal suggestions based on time. The browser test simulates speech recognition and synthesis, including transcript review before sending. Real microphone and audio performance depend on the device. The competition score and hidden evaluator remain unknown. Order placement, delivery tracking and charges are simulated.
 
 ### Live model sample
 

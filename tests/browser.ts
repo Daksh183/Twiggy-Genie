@@ -33,6 +33,22 @@ try {
       await page.locator(".entry .primary").click();
       await expect(page.getByRole("alert")).toHaveCount(0);
     };
+    // Exercise the UI's speech integration without audio devices or remote transcription.
+    await page.addInitScript({
+      content: `
+      window.SpeechRecognition = class {
+        start() {
+          this.onresult({results:[[{transcript:"veg dosa 400 ke andar, moongfali mat dalna"}]]});
+          this.onend();
+        }
+        abort() {}
+      };
+      Object.defineProperty(window, "speechSynthesis", {value:{
+        cancel() {},
+        speak(part) {document.documentElement.dataset.spoken = part.text}
+      }});
+    `,
+    });
     await page.goto(server.base);
     await expect(button("Sign in")).toBeVisible();
     await page.screenshot({ path: ".local/home.png" });
@@ -151,9 +167,19 @@ try {
       .last()
       .click();
     await expect(page.locator(".receipt")).toContainText("Cancelled");
+    await button("Voice input").click();
+    await expect(input).toHaveValue(
+      "veg dosa 400 ke andar, moongfali mat dalna",
+    );
+    await expect(page.locator(".dish")).toHaveCount(0);
+    await button("Read aloud").click();
+    await button("Send message").click();
+    await expect(page.locator(".dish").first()).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-spoken", /dosa/i);
+    await button("Audio on").click();
     expect(errors).toEqual([]);
     console.log(
-      "Browser passed signup, shared cart, search, preview, quantity edit, decline, checkout, mobile sizing, cancellation, persistence and re-login.",
+      "Browser passed signup, shared cart, search, preview, quantity edit, decline, checkout, mobile sizing, cancellation, persistence, re-login and simulated speech input and output.",
     );
   } catch (e) {
     for (const page of browser.contexts().flatMap((x) => x.pages()))

@@ -22,7 +22,36 @@ type Option = {
   rating: number;
   veg_type: string;
 };
+type CartLine = Pick<
+  Option,
+  "id" | "name" | "restaurant_id" | "spice_level"
+> & { quantity: number };
+function cartTarget(lines: CartLine[], phrase: string) {
+  const target = phrase
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/^(?:please )?(?:swap |replace )?(?:the |my )?/, "")
+    .replace(/ (?:one|dish|item|please)$/, "");
+  if (/^\d+$/.test(target)) return lines[Number(target) - 1];
+  const ordinal = ["first", "second", "third"].indexOf(target);
+  if (ordinal >= 0) return lines[ordinal];
+  if (
+    !target ||
+    /^(?:swap|replace|it|one|something|this|that|a dish|less spicy|kam teekha|something milder)$/.test(
+      target,
+    )
+  )
+    return lines.length === 1 ? lines[0] : undefined;
+  const matches = lines.filter((line) =>
+    (" " + line.name.toLowerCase().replace(/[^a-z0-9]+/g, " ") + " ").includes(
+      " " + target + " ",
+    ),
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
 type Context = {
+  clarifySwap?: { request: string; version: number; lines: CartLine[] };
   comparison?: { ref: string; dishes: Option[] };
   options: Option[];
   limits: Record<string, unknown>;
@@ -210,6 +239,10 @@ export async function turn(
       /^(?:first|second|third) (?:wala|wali)(?: add kar do)?$/,
       (v) => v.split(" ")[0],
     );
+  const clarification = ctx.clarifySwap;
+  delete ctx.clarifySwap;
+  const selectedLine = clarification && cartTarget(clarification.lines, text);
+  if (selectedLine) text = clarification.request;
   const resume = ctx.followUp;
   if (resume && /^(?:yes|okay|ok|haan|sure)$/.test(text)) {
     return {
@@ -562,26 +595,52 @@ export async function turn(
     filters.diet = "veg";
   const editing =
     /\b(?:swap|replace|less spicy|kam teekha|something milder)\b/.test(text);
+  let swapQuantity: number | undefined;
+  let priorHeat: number | undefined;
+  let otherSubtotal = 0;
   if (editing) {
     const cart = await call("view_cart");
-    if (!cart.items.length && ctx.options.length) {
+    const lines: CartLine[] = cart.items;
+    if (selectedLine && clarification?.version !== cart.cart_version)
+      return answer("Your cart changed. Which dish should I replace now?", {
+        kind: "clarify",
+        cart,
+      });
+    if (!lines.length && ctx.options.length) {
       filters.query = ctx.options[0].restaurant_id;
-    } else if (cart.items.length === 1) {
-      ctx.editTarget = cart.items[0].id;
+    } else {
+      ctx.options = [];
+      ctx.editTarget = undefined;
+      ctx.selectedVersion = undefined;
+      if (!lines.length)
+        return answer("Your cart is empty. Which dish would you like?", {
+          kind: "clarify",
+        });
+      const source = text.split(
+        /\b(?:for|with|to|into|something|less spicy)\b/,
+      )[0];
+      const line = selectedLine ?? cartTarget(lines, source);
+      if (!line) {
+        ctx.clarifySwap = { request: text, version: cart.cart_version, lines };
+        return answer(
+          "Which dish should I change? " +
+            lines.map((item, i) => i + 1 + ". " + item.name).join(", "),
+          { kind: "clarify", cart },
+        );
+      }
+      ctx.editTarget = line.id;
       ctx.selectedVersion = cart.cart_version;
-      filters.query = cart.items[0].restaurant_id;
-      filters.swapQuantity = cart.items[0].quantity;
-      filters.originalHeat = cart.items[0].spice_level;
-    } else
-      return answer(
-        "Which dish should I change? Select one in the cart first.",
+      filters.query = line.restaurant_id;
+      swapQuantity = line.quantity;
+      priorHeat = line.spice_level;
+      otherSubtotal = cart.items.reduce(
+        (sum: number, item: CartLine & { subtotal: number }) =>
+          sum + (item.id === line.id ? 0 : item.subtotal),
+        0,
       );
+    }
   }
 
-  const swapQuantity = filters.swapQuantity;
-  const priorHeat = filters.originalHeat;
-  delete filters.swapQuantity;
-  delete filters.originalHeat;
   const price = text.match(
     /(under|below|less than|within|up to|max|budget|ke andar|within|up to|at most)\s*(?:of |is |rs\.?\s*)?(\d+)(?!\d*\s*(?:minutes?|mins?)\b)/,
   );
@@ -742,10 +801,13 @@ export async function turn(
   }
   const explicitDish = requestedDish(text);
   const meal = mealFor(text);
-  const parsed = retryLimit
-    ? undefined
-    : await extract(text, oldOptions).catch(() => undefined);
-  const providerFallback = Boolean(!retryLimit && enabledKey() && !parsed);
+  const parsed =
+    retryLimit || editing
+      ? undefined
+      : await extract(text, oldOptions).catch(() => undefined);
+  const providerFallback = Boolean(
+    !retryLimit && !editing && enabledKey() && !parsed,
+  );
   const meta = {
     usage: parsed?.usage,
     parser: providerFallback ? "local fallback" : parsed ? "gemini" : "local",
@@ -872,10 +934,15 @@ export async function turn(
       { kind: "clarify", ...meta },
     );
   const search: Record<string, any> = { ...filters, limit: 20 };
+  if (filters.max_total !== undefined && otherSubtotal >= filters.max_total)
+    return answer(
+      "The other items already use your total limit. What should I change?",
+      { kind: "clarify" },
+    );
   if (filters.max_total !== undefined)
     search.max_price = Math.min(
       filters.max_price ?? Infinity,
-      Math.floor(filters.max_total / quantity),
+      Math.floor((filters.max_total - otherSubtotal) / quantity),
     );
   const results = await call("search_restaurants", search);
   const alternatives =
@@ -891,7 +958,8 @@ export async function turn(
     r.dishes
       .filter(
         (d: Option) =>
-          d.price * quantity <= (filters.max_total ?? Infinity) &&
+          otherSubtotal + d.price * quantity <=
+            (filters.max_total ?? Infinity) &&
           (!moreChoices || !oldOptions.some((opt) => opt.id === d.id)),
       )
       .map((d: Option) => ({ ...d, restaurant: r.name })),

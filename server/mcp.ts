@@ -3,7 +3,12 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Request, Response } from "express";
-import { schemas, descriptions, type Tool } from "../contracts/tools.ts";
+import {
+  schemas,
+  descriptions,
+  outputs,
+  type Tool,
+} from "../contracts/tools.ts";
 import { commerce } from "./commerce.ts";
 import type { DB } from "../db/store.ts";
 import { z } from "zod";
@@ -22,7 +27,7 @@ export async function serveMcp(
       {
         description: descriptions[name],
         inputSchema,
-        outputSchema: z.object({ result: z.record(z.string(), z.unknown()) }),
+        outputSchema: z.object({ result: outputs[name] }),
       },
       async (args) => {
         try {

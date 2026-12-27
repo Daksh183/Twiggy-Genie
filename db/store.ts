@@ -9,7 +9,7 @@ const source = (file: string) =>
       "utf8",
     ),
   );
-const restaurant = z.object({
+export const restaurant = z.object({
   id: z.string().regex(/^R\d{3}$/),
   name: z.string(),
   city: z.string(),
@@ -21,7 +21,7 @@ const restaurant = z.object({
   open_hours: z.string(),
   price_band: z.number(),
 });
-const dish = z.object({
+export const dish = z.object({
   id: z.string().regex(/^D\d{4}$/),
   name: z.string(),
   restaurant_id: z.string(),

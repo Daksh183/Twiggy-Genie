@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cities, allergens } from "../db/store.ts";
+import { cities, allergens, dish, restaurant } from "../db/store.ts";
 export function check(ok: unknown, msg: string): asserts ok {
   if (!ok) throw new Error(msg);
 }
@@ -92,3 +92,62 @@ export const descriptions: Record<Tool, string> = {
   cancel_order:
     "Cancel an owned order after consent, before preparation starts.",
 };
+
+// Describe the same versioned objects for tools/list and SDK response validation.
+const offeredDish = dish.extend({
+  eta_minutes: z.number().int().nonnegative(),
+});
+const shopMenu = restaurant.extend({
+  travel_minutes: z.number().int().nonnegative(),
+  dishes: z.array(offeredDish),
+});
+const cart = z.object({
+  items: z.array(
+    offeredDish.extend({
+      quantity: z.number().int().positive(),
+      subtotal: money,
+    }),
+  ),
+  restaurant: z.string().nullable(),
+  total: money,
+  eta_minutes: z.number().int().nonnegative(),
+  destination: z.string(),
+  cart_version: z.number().int().nonnegative(),
+  over_budget: z.boolean(),
+  above_2000: z.boolean(),
+  max_total: money.optional(),
+});
+const preview = cart.extend({
+  confirmation_id: z
+    .string()
+    .uuid()
+    .describe(
+      "Pass this value unchanged to place_order only after the user approves this exact preview.",
+    ),
+  expires_at: z.string().datetime(),
+  approvals_required: z.union([z.literal(1), z.literal(2)]),
+});
+const receipt = cart.extend({
+  order_id: z.string().uuid(),
+  status: z.enum([
+    "PLACED",
+    "ACCEPTED",
+    "PREPARING",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "CANCELLED",
+  ]),
+  placed_at: z.string().datetime(),
+  remaining_minutes: z.number().int().nonnegative(),
+  can_cancel: z.boolean(),
+});
+export const outputs = {
+  search_restaurants: z.object({ restaurants: z.array(shopMenu) }),
+  get_menu: shopMenu,
+  add_to_cart: cart,
+  view_cart: cart,
+  preview_order: preview,
+  place_order: receipt,
+  track_order: receipt,
+  cancel_order: receipt,
+} satisfies Record<Tool, z.ZodObject>;

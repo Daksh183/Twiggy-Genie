@@ -465,6 +465,88 @@ test("Independent ordering scenarios", async (t) => {
         assert.equal((await call("view_cart", {})).total, 0);
       },
     );
+    await t.test(
+      "17. A named swap preserves the other line, servings, total limit and consent",
+      async () => {
+        const { ask, call } = await run({ diet: "nonveg", budget: 5000 });
+        await call("add_to_cart", { dish_id: "D0001", quantity: 2 });
+        await call("add_to_cart", { dish_id: "D0002" });
+        const before = await ask("checkout");
+        const offers = await ask(
+          "swap the dosa for something less spicy under 900",
+        );
+        assert.ok(offers.options?.length, offers.message);
+        assert.ok(
+          offers.options.every(
+            (d: any) => d.spice_level < 4 && d.price * 2 + 286 < 900,
+          ),
+        );
+        const after = await ask("first");
+        assert.equal(after.preview.items.length, 2);
+        assert.equal(
+          after.preview.items.find((i: any) => i.id === "D0002").quantity,
+          1,
+        );
+        assert.equal(
+          after.preview.items.find((i: any) => i.id === offers.options[0].id)
+            .quantity,
+          2,
+        );
+        await assert.rejects(
+          call("place_order", {
+            confirmation_id: before.preview.confirmation_id,
+          }),
+        );
+      },
+    );
+    await t.test(
+      "18. Ambiguous swaps wait for a cart line and reject stale choices",
+      async () => {
+        const { ask, call } = await run({ diet: "nonveg", budget: 5000 });
+        await call("add_to_cart", { dish_id: "D0001" });
+        await call("add_to_cart", { dish_id: "D0002", quantity: 2 });
+        const prompt = await ask("swap one for something less spicy");
+        assert.equal(prompt.kind, "clarify");
+        assert.equal(prompt.message.match(/\?/g)?.length, 1);
+        const offers = await ask("chicken");
+        assert.equal(offers.quantity, 2);
+        assert.ok(
+          offers.options?.every((d: any) => d.spice_level < 4),
+          offers.message,
+        );
+        await ask("swap one for something less spicy");
+        await call("add_to_cart", { dish_id: "D0001" });
+        const stale = await ask("first");
+        assert.equal(stale.kind, "clarify");
+        assert.equal((await call("view_cart", {})).items.length, 2);
+      },
+    );
+    await t.test(
+      "19. The brief's compound request intersects diet, allergen, ETA, heat and price before approval",
+      async () => {
+        const { request, call } = await run({ diet: "nonveg", budget: 500 });
+        const result = await request(
+          "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian",
+        );
+        const lines = result.preview?.items ?? result.options;
+        assert.ok(lines?.length, result.message);
+        for (const dish of lines) {
+          assert.equal(dish.veg_type, "veg");
+          assert.ok(
+            dish.price < 300 && dish.eta_minutes <= 30 && dish.spice_level >= 4,
+            dish.name,
+          );
+          assert.ok(!dish.allergens.includes("peanut"));
+        }
+        assert.ok(!result.order);
+        if (result.preview) {
+          assert.ok(result.preview.total < 300);
+          await request("no");
+          assert.ok(!(await request("yes")).order);
+        }
+        assert.ok((await call("view_cart", {})).total < 300);
+      },
+    );
   } finally {
     await close();
   }
