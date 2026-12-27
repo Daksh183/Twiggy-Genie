@@ -284,16 +284,47 @@ export function createApp(db: DB, internalOrigin: string) {
     async (req: Request, res: Response) => {
       res.json(await commerce(db, res.locals.owner)(tool, params(req)));
     };
-  app.get(
-    "/api/restaurants",
-    route("search_restaurants", (req) => ({
-      query: req.query.query,
-      cuisine: req.query.cuisine,
-    })),
-  );
+  function searchParams(req: Request) {
+    const params: Record<string, unknown> = Object.create(null);
+    const numeric = new Set([
+      "limit",
+      "min_rating",
+      "max_price",
+      "max_total",
+      "max_eta_minutes",
+      "min_spice",
+      "max_spice",
+    ]);
+    for (const [key, value] of Object.entries(req.query)) {
+      if (key === "allergens") {
+        params[key] = [value]
+          .flat()
+          .flatMap((v) => z.string().parse(v).split(","));
+        continue;
+      }
+      const raw = z.string().parse(value).trim();
+      if (key === "veg")
+        params[key] = z
+          .stringbool({ truthy: ["true"], falsy: ["false"] })
+          .parse(raw);
+      else if (numeric.has(key))
+        params[key] = Number(
+          z
+            .string()
+            .regex(/^\d+(?:\.\d+)?$/)
+            .parse(raw),
+        );
+      else params[key] = raw;
+    }
+    return params;
+  }
+  app.get("/api/restaurants", route("search_restaurants", searchParams));
   app.get(
     "/api/restaurants/:id/menu",
-    route("get_menu", (req) => ({ restaurant_id: req.params.id })),
+    route("get_menu", (req) => ({
+      ...searchParams(req),
+      restaurant_id: req.params.id,
+    })),
   );
   app.get(
     "/api/cart",

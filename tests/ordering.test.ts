@@ -552,6 +552,13 @@ test("Independent ordering scenarios", async (t) => {
       async () => {
         for (const [id, rule] of [
           ["D2718", "I am allergic to peanuts"],
+          ["D2718", "I can't eat peanuts"],
+          ["D0002", "I am eggetarian"],
+          ["D0001", "keep this at 300 rupees or less"],
+          ["D0001", "₹300 or less"],
+          ["D0002", "I don't eat meat"],
+          ["D2718", "I can’t eat peanuts"],
+          ["D0001", "I am allergic to sesame"],
           ["D0002", "I am vegetarian"],
           ["D0001", "keep the total under 200"],
         ]) {
@@ -574,6 +581,58 @@ test("Independent ordering scenarios", async (t) => {
           await call("add_to_cart", { dish_id: id, operation: "remove" });
           assert.equal((await call("view_cart", {})).items.length, 0);
         }
+      },
+    );
+    await t.test(
+      "REST and MCP apply identical restaurant and menu filters",
+      async () => {
+        const { call, token } = await run({ diet: "nonveg" });
+        const get = (path: string) =>
+          fetch(base + "/api/" + path, {
+            headers: { Authorization: "Bearer " + token },
+          });
+        const shopId = ((await call("search_restaurants", {})) as any)
+          .restaurants[0].id;
+        for (const filters of [
+          { veg: true, max_price: 100, min_rating: 4.8, max_eta_minutes: 20 },
+          { veg: false, max_price: 350, min_rating: 3, max_eta_minutes: 90 },
+        ]) {
+          const params = new URLSearchParams(
+            Object.entries(filters).map(([k, v]) => [k, String(v)]),
+          );
+          const response = await get("restaurants?" + params);
+          assert.equal(response.status, 200);
+          const rest = await response.json();
+          assert.deepEqual(rest, await call("search_restaurants", filters));
+          if (!filters.veg) assert.ok(rest.restaurants.length);
+          const menuResponse = await get(
+            "restaurants/" + shopId + "/menu?" + params,
+          );
+          assert.deepEqual(
+            await menuResponse.json(),
+            await call("get_menu", { restaurant_id: shopId, ...filters }),
+          );
+        }
+        for (const invalid of [
+          "veg=maybe",
+          "max_price=",
+          "min_rating=6",
+          "max_eta_minutes=-1",
+        ])
+          assert.equal((await get("restaurants?" + invalid)).status, 400);
+      },
+    );
+    await t.test(
+      "An unverifiable allergy blocks later additions across chat resets",
+      async () => {
+        const { ask, call, who } = await run();
+        const blocked = await ask("I am allergic to sesame");
+        assert.ok(blocked.cart.conflicts.length);
+        resetConversation(who);
+        await assert.rejects(
+          call("add_to_cart", { dish_id: "D0001" }),
+          /verif/i,
+        );
       },
     );
     await t.test(

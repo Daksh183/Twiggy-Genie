@@ -152,6 +152,18 @@ export async function turn(
   let text = raw
     .trim()
     .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(
+      /\b(?:can't|cannot|can not|don't|do not|mustn't|must not) (?:eat|have|consume|tolerate)\s+(?:any )?/g,
+      "avoid ",
+    )
+    .replace(/\b(?:avoid|no|without) (?:meat|chicken or meat)\b/g, "vegetarian")
+    .replace(/\ballergic to (?:the |any )/g, "allergic to ")
+    .replace(/(\d),(?=\d{3}\b)/g, "$1")
+    .replace(
+      /\b(\d+)\s*(?:rupees?|rs\.?|inr)?\s*(?:or less|or lower|max(?:imum)?)\b/g,
+      "up to $1",
+    )
     .replace(/[.!?]+$/, "")
     .replace(/^(?:हाँ|हां|ठीक है|पक्का)$/u, "yes")
     .replace(/^(?:नहीं|मत करो|रहने दो)$/u, "no")
@@ -233,6 +245,7 @@ export async function turn(
     .replace(/\b(pehli|pehla|pehle wala|pehla wala)\b/g, "first")
     .replace(/\b(dusra|doosra|dusri|doosri)\b/g, "second")
     .replace(/\b(teesra|teesri)\b/g, "third")
+    .replace(/(\d),(?=\d{3}\b)/g, "$1")
     .replace(/\b(\d+)\s*(?:rupees?|rs)?\s*(?:ke andar|se kam)\b/g, "under $1")
     .replace(/\b(halka|halki)\b/g, "light")
     .replace(/\b(biryani)s\b/g, "$1")
@@ -304,11 +317,7 @@ export async function turn(
     ctx.quantity = undefined;
     const cart = await call("view_cart");
     if (cart.conflicts?.length)
-      return answer(
-        cart.conflicts.join(" ") +
-          " Remove or replace the conflicting items before checkout.",
-        { cart, kind: "clarify" },
-      );
+      return answer(cart.conflicts.join(" "), { cart, kind: "clarify" });
     const preview = await call("preview_order", {
       cart_version: cart.cart_version,
     });
@@ -364,12 +373,18 @@ export async function turn(
       );
     }
     if (q.above_2000 && !ctx.second) {
+      ctx.pending = undefined;
+      const secondPreview = await call("preview_order", {
+        first_approval_for: q.confirmation_id,
+        cart_version: q.cart_version,
+      });
+      ctx.pending = secondPreview;
       ctx.second = true;
       return answer(
         "This order costs ₹" +
           q.total +
           ", above ₹2,000. Confirm once more to place it?",
-        { preview: q },
+        { preview: secondPreview },
       );
     }
     ctx.pending = undefined;
@@ -648,6 +663,11 @@ export async function turn(
     filters.diet !== "jain"
   )
     filters.diet = "veg";
+  if (
+    /\begg(?:e)?tarian\b/.test(text) &&
+    !["veg", "jain"].includes(filters.diet)
+  )
+    filters.diet = "eggetarian";
   const editing =
     /\b(?:swap|replace|less spicy|kam teekha|something milder)\b/.test(text);
   const price = text.match(
@@ -687,6 +707,12 @@ export async function turn(
       ]),
     ];
   }
+  const unverified =
+    exclusions.some(
+      (a) =>
+        !allergens.includes(a) &&
+        !["spice", "spicy", "more", "problem", "thank"].includes(a),
+    ) || /\b(?:sesame|fish|garlic|onion) (?:allergy|intolerance)\b/.test(text);
   const dietChanged = filters.diet !== ctx.limits.diet;
   ctx.limits = filters;
   const constraints = {
@@ -696,6 +722,7 @@ export async function turn(
   };
   // Apply changes before asking for a dish name. A later checkout can come from any client.
   const safetyUpdate =
+    unverified ||
     price ||
     exclusions.length ||
     exclude.length ||
@@ -709,20 +736,23 @@ export async function turn(
         kind: "clarify",
         cart,
       });
-    if (cart.items.length) {
+    if (cart.items.length || unverified) {
       const updated = await call("add_to_cart", {
+        ...(unverified ? { unverified_exclusion: true } : {}),
         ...constraints,
         operation: "restrict",
         cart_version: cart.cart_version,
-        dish_id: cart.items[0].id,
+        dish_id: cart.items[0]?.id,
       });
 
       restrictionCart = updated;
-      if (updated.conflicts?.length && !editing) {
+      if (updated.conflicts?.length && (unverified || !editing)) {
         ctx.options = [];
         return answer(
           updated.conflicts.join(" ") +
-            " Remove or swap the affected items before checkout.",
+            (unverified
+              ? ""
+              : " Remove or swap the affected items before checkout."),
           { kind: "clarify", cart: updated },
         );
       }
@@ -738,19 +768,6 @@ export async function turn(
     return answer(
       "I can’t verify that exclusion from this menu. Please check with the restaurant before proceeding.",
       { kind: "unavailable" },
-    );
-  }
-  if (
-    exclusions.some(
-      (a) =>
-        !allergens.includes(a) &&
-        !["spice", "spicy", "more", "problem", "thank"].includes(a),
-    )
-  ) {
-    ctx.options = [];
-    return answer(
-      "The menu cannot verify that ingredient exclusion. Which ingredient should I check?",
-      { kind: "clarify" },
     );
   }
   let swapQuantity: number | undefined;

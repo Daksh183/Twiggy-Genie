@@ -14,9 +14,16 @@ export type State = {
   profile: Profile;
   lines: Record<string, number>;
   version: number;
-  quote?: { id: string; expires: number; version: number; total: number };
+  quote?: {
+    firstApproved?: boolean;
+    id: string;
+    expires: number;
+    version: number;
+    total: number;
+  };
   cap?: number;
   excluded: string[];
+  unverifiedExclusion?: boolean;
   invite?: { hash: string; expires: number; restaurant: string };
   diet?: Profile["diet"];
 };
@@ -107,7 +114,14 @@ export function catalogue(state: State, f: Filter, restaurantId?: string) {
       results.push({ ...r, travel_minutes: mins, dishes: items });
   }
   if (restaurantId) {
-    check(results.length, "Restaurant unavailable in this city");
+    if (!results.length) {
+      const shop = shops.get(restaurantId);
+      check(
+        shop && shop.city === p.city,
+        "Restaurant unavailable in this city",
+      );
+      return { ...shop, travel_minutes: travel(shop, p), dishes: [] };
+    }
     return results[0];
   }
   return {
@@ -123,6 +137,10 @@ export function catalogue(state: State, f: Filter, restaurantId?: string) {
 }
 export function summary(s: State, allowConflicts = false) {
   const conflicts: string[] = [];
+  if (s.unverifiedExclusion)
+    conflicts.push(
+      "The menu cannot verify your ingredient exclusion. Checkout is paused. To correct a mistake, clear your cart and save your profile again.",
+    );
   const p = restrictions(s);
   const items = Object.entries(s.lines).map(([id, quantity]) => {
     const d = menu.get(id);
@@ -178,18 +196,20 @@ export function edit(
     operation = "add",
     replace_dish_id: old,
   } = a;
-  check(menu.has(id), "Unknown dish");
   const lines = s.lines;
   if (operation === "restrict") {
     check(
-      lines[id] && a.cart_version !== undefined,
+      a.cart_version !== undefined &&
+        (id ? lines[id] : !Object.keys(lines).length),
       "Select a current cart line and version",
     );
+    if (a.unverified_exclusion) s.unverifiedExclusion = true;
     tighten(s, a);
     s.version++;
     delete s.quote;
     return summary(s, true);
   }
+  check(id && menu.has(id), "Unknown dish");
   if (operation === "swap") {
     check(old && lines[old], "Choose an existing item to swap");
     delete lines[old];
@@ -295,7 +315,7 @@ export function commerce(db: DB, owner: string, now = Date.now) {
           "Cart changed",
         );
         check(
-          !cart.above_2000 || a.confirm_above_2000,
+          !cart.above_2000 || (s.quote.firstApproved && a.confirm_above_2000),
           "Confirm the high total separately",
         );
         check(
@@ -318,7 +338,7 @@ export function commerce(db: DB, owner: string, now = Date.now) {
       }
       if ("cart_version" in a && a.cart_version !== undefined)
         check(a.cart_version === s.version, "Cart changed. Refresh it.");
-      if ("dish_id" in a) {
+      if (name === "add_to_cart") {
         const result = edit(s, schemas.add_to_cart.parse(a));
         await save();
         return result;
@@ -326,9 +346,24 @@ export function commerce(db: DB, owner: string, now = Date.now) {
       const cart = summary(s, name === "view_cart");
       if (name === "preview_order") {
         check(cart.items.length, "Your cart is empty");
+        const { first_approval_for: firstApproval } =
+          schemas.preview_order.parse(a);
+        if (firstApproval) {
+          check(
+            cart.above_2000 &&
+              s.quote &&
+              s.quote.id === firstApproval &&
+              !s.quote.firstApproved &&
+              s.quote.expires > time &&
+              s.quote.version === s.version &&
+              s.quote.total === cart.total,
+            "Preview this cart again before approving the high total",
+          );
+        }
         s.quote = {
           id: randomUUID(),
-          expires: time + 300000,
+          firstApproved: Boolean(firstApproval),
+          expires: firstApproval ? s.quote!.expires : time + 300000,
           version: s.version,
           total: cart.total,
         };
@@ -337,7 +372,7 @@ export function commerce(db: DB, owner: string, now = Date.now) {
           ...cart,
           confirmation_id: s.quote.id,
           expires_at: new Date(s.quote.expires).toISOString(),
-          approvals_required: cart.above_2000 ? 2 : 1,
+          approvals_required: cart.above_2000 && !firstApproval ? 2 : 1,
         };
       }
       return cart;

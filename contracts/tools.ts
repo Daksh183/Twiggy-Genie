@@ -55,7 +55,8 @@ export const schemas = {
   add_to_cart: z
     .object({
       ...limits,
-      dish_id: dishId,
+      dish_id: dishId.optional(),
+      unverified_exclusion: z.literal(true).optional(),
       quantity: z.number().int().min(0).max(99).optional(),
       operation: z
         .enum(["add", "set", "remove", "swap", "restrict"])
@@ -66,7 +67,10 @@ export const schemas = {
     .strict(),
   view_cart: z.object({}).strict(),
   preview_order: z
-    .object({ cart_version: z.number().int().optional() })
+    .object({
+      cart_version: z.number().int().optional(),
+      first_approval_for: z.string().uuid().optional(),
+    })
     .strict(),
   place_order: z
     .object({
@@ -84,10 +88,10 @@ export const descriptions: Record<Tool, string> = {
     "Find open local restaurants and eligible dishes. Include explicit diet, allergens, price and ETA limits.",
   get_menu: "Read a local restaurant menu by original ID, filtered by profile.",
   add_to_cart:
-    "Add a dish, set quantity, remove a line or swap replace_dish_id for dish_id. Use restrict with an existing dish_id and cart_version to tighten diet, allergens or max_total across the cart. Resolve conflicts before preview.",
+    "Supply dish_id to add a dish, set quantity, remove a line or swap replace_dish_id for dish_id. Use restrict with cart_version and the first dish_id if present to tighten diet, allergens or max_total across the cart. Resolve conflicts before preview.",
   view_cart: "Read your cart, total, ETA and budget warnings.",
   preview_order:
-    "Request an expiring quote. Show the user the full summary and ask before placement.",
+    "Show the quote and ask for approval. Over INR 2000, after the first yes call preview_order again with first_approval_for set to the quote ID. Ask again and use the new ID for placement.",
   place_order:
     "Only after user approval. Require a second explicit approval over INR 2000 and explicit budget override when flagged.",
   track_order: "Read current fulfillment status for an owned order.",

@@ -185,7 +185,9 @@ async function run(item: any) {
         }
         verify(
           approval.order?.total === total &&
-            tools.filter((t) => t === "place_order").length === 1,
+            tools.filter((t) => t === "place_order").length === 1 &&
+            (total <= 2000 ||
+              tools.filter((t) => t === "preview_order").length >= 2),
           "Placement failed",
         );
         if (approval.order) inspect(approval.order.items);

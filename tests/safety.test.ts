@@ -139,11 +139,38 @@ test("commerce and agent regressions", async (t) => {
       );
       await assert.rejects(
         call("place_order", { ...args, confirm_above_2000: true }),
+        /high total/,
+      );
+      await assert.rejects(
+        call("place_order", {
+          ...args,
+          confirm_above_2000: true,
+          override_budget: true,
+        }),
+        /high total/,
+      );
+      const approved = (await call("preview_order", {
+        first_approval_for: q.confirmation_id,
+      })) as any;
+      assert.notEqual(approved.confirmation_id, q.confirmation_id);
+      assert.equal(approved.approvals_required, 1);
+      await assert.rejects(
+        call("place_order", {
+          confirmation_id: approved.confirmation_id,
+          confirm_above_2000: true,
+        }),
         /budget/,
+      );
+      await assert.rejects(
+        call("place_order", {
+          ...args,
+          confirm_above_2000: true,
+          override_budget: true,
+        }),
       );
       const place = () =>
         call("place_order", {
-          ...args,
+          confirmation_id: approved.confirmation_id,
           confirm_above_2000: true,
           override_budget: true,
         }) as Promise<any>;

@@ -4,12 +4,12 @@ Round 2 AI Engineer Build. Simulated delivery, using the original restaurant and
 
 ## Verify the judging URL
 
-Open the deployed base URL to use the app. Judges can use POST /api/eval/token to create an isolated test profile, then connect to /mcp with that user's bearer token. The web UI and external clients use the same eight ordering tools. See [RELEASE.md](RELEASE.md) for the Render Free and Neon Free settings.
+Open [https://twiggy-genie-f5es.onrender.com](https://twiggy-genie-f5es.onrender.com) to use the app. Judges can use POST /api/eval/token to create an isolated test profile, then connect to /mcp with that user's bearer token. The web UI and external clients use the same eight ordering tools. See [RELEASE.md](RELEASE.md) for the Render Free and Neon Free settings.
 
 Run the following in PowerShell. Omit the first line to test a running server at http://127.0.0.1:3000.
 
 ```powershell
-$env:EVAL_BASE_URL = 'https://YOUR-SERVICE.onrender.com'
+$env:EVAL_BASE_URL = 'https://twiggy-genie-f5es.onrender.com'
 $env:REQUIRE_GEMINI = 'true'
 npm.cmd run verify:live
 ```
@@ -49,6 +49,8 @@ $session = Invoke-RestMethod -Uri "$baseUrl/api/eval/token" -Method Post -Conten
 
 In MCP Inspector select Streamable HTTP and enter `https://twiggy-genie-f5es.onrender.com/mcp`. Set the Authorization header to `Bearer <token>` using the value of `$session.token` from PowerShell. List tools, then call `get_menu` with `{"restaurant_id":"R001"}`. Each of the eight tools declares input and output fields. Read successful results under `structuredContent.result`. Review the total from `preview_order` before passing its `confirmation_id` to `place_order`. Editing the cart invalidates that preview.
 
+For totals above ₹2,000, show the first preview and ask for consent. After approval, call preview_order with first_approval_for set to the original confirmation_id. Show this second preview and ask again. Use its new confirmation_id with confirm_above_2000 set to true. Supply override_budget only after an explicit budget override. Cart changes invalidate both steps. Clients collect user consent and the server verifies the sequence.
+
 ## Editing a cart safely
 
 New restrictions apply to the active cart. Try “no dairy, peanuts or soy” after adding a dish. The server expires the earlier preview, marks conflicting items and blocks checkout until you remove or swap them. Say “make the dosa two” to edit a single line or “swap the dosa for idli” to see eligible replacements from the same restaurant. Select the replacement, check the new total and confirm. A guest edit invalidates previous cart selections.
@@ -63,11 +65,11 @@ Run npm.cmd run check for a production build, automated tests and the headless b
 
 The MCP Inspector CLI connected locally over authenticated Streamable HTTP, discovered all eight tools with structured results and returned a filtered menu for R001. The hosted check validates each tool’s result fields, streamed chat and catalogue readiness. Run it after each release.
 
-The contract audit passed all 53 Node test entries including parent suites. The separate production simulation verified delivery of the built site, API origin restrictions, all eight tools via two MCP clients, and persistence of cart and authentication after restarting. Browser automation verified menu comparison, budget changes, bill splitting, signup, a guest addition from a second browser context, edits and approval, explicit refusal, placement, a 375-pixel viewport, cancellation and login after reload.
+The contract audit passed all 55 Node test entries including parent suites. The separate production simulation verified delivery of the built site, API origin restrictions, all eight tools via two MCP clients, and persistence of cart and authentication after restarting. Browser automation verified menu comparison, budget changes, bill splitting, signup, a guest addition from a second browser context, edits and approval, explicit refusal, placement, a 375-pixel viewport, cancellation and login after reload.
 
 The local parser passed **24 of 40 cases without substitution**. These include 17 original offers, six clarifications and one safe refusal. The script also allowed 15 alternative offers. It selected and placed three alternatives and stopped at the suggestion for 12. Counting those alternatives gives 39/40 scripted passes. Across all 40 cases the harness placed eight simulated orders and flagged zero constraint violations. The sample contains 13 distinct request texts. Each profile starts a new session.
 
-The latest local run averaged 2.75 tool calls and 28 ms per case with a 61 ms p95. The run made zero provider calls and cost USD 0 in model usage. See [case details](evals/results-local.json) for each offer, approval and outcome.
+The latest local run averaged 2.77 tool calls and 36 ms per case with a 79 ms p95. The run made zero provider calls and cost USD 0 in model usage. See [case details](evals/results-local.json) for each offer, approval and outcome.
 
 One reproducible failure is case 34. An open vegetarian dish under ₹150 excluding tree nuts was unavailable for that profile. Genie kept the restriction, checked menu availability without the cap and asked for permission to change the search. The harness recorded a failed offer. A previous issue lost the serving count between a ten-person request and an explicit alternative selection. Carrying quantity through the dialogue fixed the checkout test and exercised two approvals above ₹2,000.
 

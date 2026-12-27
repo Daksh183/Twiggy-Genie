@@ -687,7 +687,7 @@ function App() {
               )}
               {cart.conflicts?.map((message: string) => (
                 <p key={message} role="alert">
-                  {message} Remove or replace items before checkout.
+                  {message}
                 </p>
               ))}
               <button
