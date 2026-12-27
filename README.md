@@ -16,6 +16,16 @@ npm.cmd run verify:live
 
 This checks catalogue readiness, compiled JavaScript, anonymous rejection, MCP discovery and a live streamed food search. It creates a synthetic evaluation session, verifies an empty cart and no orders, then logs out. On a cold start allow time for the host to wake. The test fails on fallback when REQUIRE_GEMINI is true.
 
+## Test access
+
+Open the live app to start as a guest. No login is required to try ordering.
+
+To test a personal account, select **Sign in → Sign up**, enter a new email
+and a password of at least 8 characters, choose a delivery city, and select
+**Create account**. Use the same email and password to sign back in.
+
+For MCP access, follow the test-token instructions under **Verify** below.
+
 ## Run locally
 
 Use Node 24 and npm. From the project root run the following in PowerShell.
