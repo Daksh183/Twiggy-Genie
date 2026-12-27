@@ -1,3 +1,4 @@
+import { verifyToolSchemas } from "./tool-schemas.ts";
 import assert from "node:assert/strict";
 import { parseEvents } from "../contracts/events.ts";
 import { connect } from "../server/mcp.ts";
@@ -72,7 +73,7 @@ try {
   const { call, client, close } = await connect(origin.origin, token);
   try {
     const tools = (await client.listTools()).tools;
-    assert.equal(tools.length, 8);
+    verifyToolSchemas(tools);
     const menu = await call("get_menu", { restaurant_id: "R001" });
     assert.ok(menu.dishes.some((d: any) => d.id === "D0001"));
     const search = await call("search_restaurants", {

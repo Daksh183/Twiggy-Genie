@@ -57,7 +57,9 @@ export const schemas = {
       ...limits,
       dish_id: dishId,
       quantity: z.number().int().min(0).max(99).optional(),
-      operation: z.enum(["add", "set", "remove", "swap"]).optional(),
+      operation: z
+        .enum(["add", "set", "remove", "swap", "restrict"])
+        .optional(),
       replace_dish_id: dishId.optional(),
       cart_version: z.number().int().optional(),
     })
@@ -82,7 +84,7 @@ export const descriptions: Record<Tool, string> = {
     "Find open local restaurants and eligible dishes. Include explicit diet, allergens, price and ETA limits.",
   get_menu: "Read a local restaurant menu by original ID, filtered by profile.",
   add_to_cart:
-    "Add a dish, set quantity, remove a line or swap replace_dish_id for dish_id. Send explicit exclusions and total cap with edits.",
+    "Add a dish, set quantity, remove a line or swap replace_dish_id for dish_id. Use restrict with an existing dish_id and cart_version to tighten diet, allergens or max_total across the cart. Resolve conflicts before preview.",
   view_cart: "Read your cart, total, ETA and budget warnings.",
   preview_order:
     "Request an expiring quote. Show the user the full summary and ask before placement.",
@@ -116,6 +118,7 @@ const cart = z.object({
   over_budget: z.boolean(),
   above_2000: z.boolean(),
   max_total: money.optional(),
+  conflicts: z.array(z.string()).optional(),
 });
 const preview = cart.extend({
   confirmation_id: z

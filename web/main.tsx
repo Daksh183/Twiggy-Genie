@@ -679,15 +679,20 @@ function App() {
               <p>
                 {cart.eta_minutes} min · {cart.destination}
               </p>
-              {cart.max_total != null && (
+              {cart.max_total != null && cart.total <= cart.max_total && (
                 <p className="cap" role="status">
                   ₹{cart.max_total - cart.total} left of your ₹{cart.max_total}{" "}
                   limit
                 </p>
               )}
+              {cart.conflicts?.map((message: string) => (
+                <p key={message} role="alert">
+                  {message} Remove or replace items before checkout.
+                </p>
+              ))}
               <button
                 className="primary"
-                disabled={busy}
+                disabled={busy || !!cart.conflicts?.length}
                 onClick={() => send("checkout")}
               >
                 Review order

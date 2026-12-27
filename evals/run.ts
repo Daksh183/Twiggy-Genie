@@ -207,6 +207,12 @@ async function run(item: any) {
     id: item.id,
     text,
     originalMatch,
+    acceptedAlternative:
+      first.kind === "alternative" &&
+      Boolean(state.orders.length) &&
+      !violations.length &&
+      !problems.length,
+    placed: state.orders.length > 0,
     kind:
       first.kind ??
       (first.preview ? "preview" : options.length ? "suggestion" : "clarify"),
@@ -266,6 +272,14 @@ try {
     model,
     exactOffers: logs.filter((x) => x.originalMatch).length,
     alternativeOffers: logs.filter((x) => x.kind === "alternative").length,
+    acceptedAlternatives: logs.filter((x) => x.acceptedAlternative).length,
+    proposedOnly: logs.filter((x) => x.kind === "alternative" && !x.placed)
+      .length,
+    placements: logs.filter((x) => x.placed).length,
+    clarificationPasses: logs.filter((x) => x.kind === "clarify" && x.pass)
+      .length,
+    refusalPasses: logs.filter((x) => x.kind === "unavailable" && x.pass)
+      .length,
     attempts: n,
     passed: logs.filter((x) => x.pass).length,
     accuracy: avg((x) => Number(x.pass) * 100),

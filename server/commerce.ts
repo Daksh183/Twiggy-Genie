@@ -121,11 +121,14 @@ export function catalogue(state: State, f: Filter, restaurantId?: string) {
       .slice(0, f.limit ?? 20),
   };
 }
-export function summary(s: State) {
+export function summary(s: State, allowConflicts = false) {
+  const conflicts: string[] = [];
   const p = restrictions(s);
   const items = Object.entries(s.lines).map(([id, quantity]) => {
     const d = menu.get(id);
-    check(d && eligible(d, p), "Diet or allergy restriction");
+    check(d, "Unknown dish");
+    if (!eligible(d, p))
+      conflicts.push(d.name + " violates a diet or allergen restriction.");
     const r = shops.get(d.restaurant_id)!;
     check(
       r.is_open && r.city === p.city,
@@ -143,8 +146,11 @@ export function summary(s: State) {
     "Clear the cart before changing restaurants",
   );
   const total = items.reduce((sum, x) => sum + x.subtotal, 0);
-  check(total <= (s.cap ?? Infinity), "Cart exceeds your explicit limit");
+  if (total > (s.cap ?? Infinity))
+    conflicts.push("Cart exceeds your explicit limit of ₹" + s.cap + ".");
+  if (!allowConflicts) check(!conflicts.length, conflicts.join(" "));
   return {
+    ...(conflicts.length ? { conflicts } : {}),
     items,
     restaurant: items.length ? shops.get(items[0].restaurant_id)?.name : null,
     total,
@@ -155,6 +161,12 @@ export function summary(s: State) {
     above_2000: total > 2000,
     max_total: s.cap,
   };
+}
+function tighten(s: State, a: ReturnType<typeof schemas.add_to_cart.parse>) {
+  s.excluded = [...new Set([...s.excluded, ...(a.allergens ?? [])])];
+  s.diet = stricter(s.diet ?? s.profile.diet, a.diet);
+  if (a.max_total !== undefined)
+    s.cap = Math.min(s.cap ?? Infinity, a.max_total);
 }
 export function edit(
   s: State,
@@ -168,6 +180,16 @@ export function edit(
   } = a;
   check(menu.has(id), "Unknown dish");
   const lines = s.lines;
+  if (operation === "restrict") {
+    check(
+      lines[id] && a.cart_version !== undefined,
+      "Select a current cart line and version",
+    );
+    tighten(s, a);
+    s.version++;
+    delete s.quote;
+    return summary(s, true);
+  }
   if (operation === "swap") {
     check(old && lines[old], "Choose an existing item to swap");
     delete lines[old];
@@ -181,10 +203,7 @@ export function edit(
     check(lines[id] <= 99, "Maximum quantity is 99");
   }
   if (Object.keys(lines).length) {
-    s.excluded = [...new Set([...s.excluded, ...(a.allergens ?? [])])];
-    s.diet = stricter(s.diet ?? s.profile.diet, a.diet);
-    if (a.max_total !== undefined)
-      s.cap = Math.min(s.cap ?? Infinity, a.max_total);
+    tighten(s, a);
   } else {
     delete s.invite;
     delete s.cap;
@@ -193,7 +212,10 @@ export function edit(
   }
   s.version++;
   delete s.quote;
-  return summary(s);
+  return summary(
+    s,
+    operation === "remove" || (operation === "set" && quantity === 0),
+  );
 }
 export function orderView(row: any, now: number) {
   const age = (now - Number(row.placed)) / 60000;
@@ -301,7 +323,7 @@ export function commerce(db: DB, owner: string, now = Date.now) {
         await save();
         return result;
       }
-      const cart = summary(s);
+      const cart = summary(s, name === "view_cart");
       if (name === "preview_order") {
         check(cart.items.length, "Your cart is empty");
         s.quote = {

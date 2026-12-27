@@ -38,6 +38,7 @@ test("Structured intent adapter with a simulated Gemini response", async (t) => 
           });
         const searches: any[] = [];
         const search = async (name: string, args?: Record<string, unknown>) => {
+          if (name === "view_cart") return { items: [] };
           assert.equal(name, "search_restaurants");
           searches.push(args);
           return { restaurants: [] };
@@ -82,6 +83,7 @@ test("Structured intent adapter with a simulated Gemini response", async (t) => 
           "a South Indian breakfast for two under 650",
           async (tool, args) => {
             traces.push(tool);
+            if (tool === "view_cart") return { items: [] };
             assert.equal(tool, "search_restaurants");
             return { restaurants: [] };
           },
@@ -122,6 +124,7 @@ test("Structured intent adapter with a simulated Gemini response", async (t) => 
           randomUUID(),
           "dosa under 100 without peanuts",
           async (tool, args) => {
+            if (tool === "view_cart") return { items: [] };
             assert.equal(tool, "search_restaurants");
             assert.ok((args?.allergens as string[]).includes("peanut"));
             if (args?.max_total !== undefined) assert.equal(args.max_total, 99);

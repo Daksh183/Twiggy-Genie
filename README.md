@@ -49,6 +49,10 @@ $session = Invoke-RestMethod -Uri "$baseUrl/api/eval/token" -Method Post -Conten
 
 In MCP Inspector select Streamable HTTP and enter `https://twiggy-genie-f5es.onrender.com/mcp`. Set the Authorization header to `Bearer <token>` using the value of `$session.token` from PowerShell. List tools, then call `get_menu` with `{"restaurant_id":"R001"}`. Each of the eight tools declares input and output fields. Read successful results under `structuredContent.result`. Review the total from `preview_order` before passing its `confirmation_id` to `place_order`. Editing the cart invalidates that preview.
 
+## Editing a cart safely
+
+New restrictions apply to the active cart. Try “no dairy, peanuts or soy” after adding a dish. The server expires the earlier preview, marks conflicting items and blocks checkout until you remove or swap them. Say “make the dosa two” to edit a single line or “swap the dosa for idli” to see eligible replacements from the same restaurant. Select the replacement, check the new total and confirm. A guest edit invalidates previous cart selections.
+
 ## Release verification
 
 The default local configuration makes no provider requests. The Render blueprint selects Free with an external Neon Free database. An API key alone leaves external parsing disabled. Set GEMINI_FREE_PROJECT_CONFIRMED=true only after confirming the key belongs to a Free project with no attached billing account. The guard is a recorded owner confirmation. The app cannot independently read billing status. The project was tested locally, including simulated API quota exhaustion and the no-opt-in path.
@@ -57,11 +61,13 @@ Run npm.cmd run check for a production build, automated tests and the headless b
 
 ### Measured results
 
-The MCP Inspector CLI connected locally over authenticated Streamable HTTP, discovered all eight tools with structured results and returned a filtered menu for R001. The public HTTPS check on the public build verified catalogue readiness, authenticated tool discovery and streamed Gemini search. Repeat the live check after deployment.
+The MCP Inspector CLI connected locally over authenticated Streamable HTTP, discovered all eight tools with structured results and returned a filtered menu for R001. The hosted check validates each tool’s result fields, streamed chat and catalogue readiness. Run it after each release.
 
-The contract audit passed all 46 Node test entries including parent suites. The separate production simulation verified delivery of the built site, API origin restrictions, all eight tools via two MCP clients, and persistence of cart and authentication after restarting. Browser automation verified menu comparison, budget changes, bill splitting, signup, a guest addition from a second browser context, edits and approval, explicit refusal, placement, a 375-pixel viewport, cancellation and login after reload.
+The contract audit passed all 53 Node test entries including parent suites. The separate production simulation verified delivery of the built site, API origin restrictions, all eight tools via two MCP clients, and persistence of cart and authentication after restarting. Browser automation verified menu comparison, budget changes, bill splitting, signup, a guest addition from a second browser context, edits and approval, explicit refusal, placement, a 375-pixel viewport, cancellation and login after reload.
 
-The deterministic agent passed 39/40 scripted sample checks across 13 distinct utterances. There were 17 original offers, 15 alternative offers, six clarifications and two unavailable cases. Excluding all substituted offers gives 24 passing cases, including the successful clarification and refusal checks. The local test recorded zero flagged violations. The latest run averaged 2.02 tool calls and 37 ms per case, with a 70 ms p95. These local timings include scripted follow-ups. The local parser made zero model calls, so model charges were USD 0. Delivery and payments are simulated.
+The local parser passed **24 of 40 cases without substitution**. These include 17 original offers, six clarifications and one safe refusal. The script also allowed 15 alternative offers. It selected and placed three alternatives and stopped at the suggestion for 12. Counting those alternatives gives 39/40 scripted passes. Across all 40 cases the harness placed eight simulated orders and flagged zero constraint violations. The sample contains 13 distinct request texts. Each profile starts a new session.
+
+The latest local run averaged 2.75 tool calls and 28 ms per case with a 61 ms p95. The run made zero provider calls and cost USD 0 in model usage. See [case details](evals/results-local.json) for each offer, approval and outcome.
 
 One reproducible failure is case 34. An open vegetarian dish under ₹150 excluding tree nuts was unavailable for that profile. Genie kept the restriction, checked menu availability without the cap and asked for permission to change the search. The harness recorded a failed offer. A previous issue lost the serving count between a ten-person request and an explicit alternative selection. Carrying quantity through the dialogue fixed the checkout test and exercised two approvals above ₹2,000.
 

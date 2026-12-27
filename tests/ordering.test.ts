@@ -547,6 +547,180 @@ test("Independent ordering scenarios", async (t) => {
         assert.ok((await call("view_cart", {})).total < 300);
       },
     );
+    await t.test(
+      "Cart restrictions invalidate prior consent and survive checkout, edits and direct MCP calls",
+      async () => {
+        for (const [id, rule] of [
+          ["D2718", "I am allergic to peanuts"],
+          ["D0002", "I am vegetarian"],
+          ["D0001", "keep the total under 200"],
+        ]) {
+          const { ask, call } = await run({ diet: "nonveg" });
+          await call("add_to_cart", { dish_id: id });
+          const before = await ask("checkout");
+          const block = await ask(rule);
+          assert.ok(block.cart?.conflicts?.length, block.message);
+          assert.ok(!(await ask("checkout")).preview);
+          assert.ok(!(await ask("yes")).order);
+          await assert.rejects(
+            call("place_order", {
+              confirmation_id: before.preview.confirmation_id,
+            }),
+          );
+          await assert.rejects(call("preview_order", {}));
+          await assert.rejects(
+            call("add_to_cart", { dish_id: id, operation: "set", quantity: 2 }),
+          );
+          await call("add_to_cart", { dish_id: id, operation: "remove" });
+          assert.equal((await call("view_cart", {})).items.length, 0);
+        }
+      },
+    );
+    await t.test(
+      "Lists preserve all exclusions across selection and preview",
+      async () => {
+        for (const list of [
+          "without dairy, peanuts and soy",
+          "no dairy, peanuts or soy",
+          "without milk, groundnuts, and soya",
+        ]) {
+          const { ask } = await run({ diet: "nonveg" });
+          const a = await ask("order something vegetarian under 300 " + list);
+          const preview = a.preview ?? (await ask("first")).preview;
+          assert.ok(preview?.items.length, a.message);
+          for (const d of preview.items)
+            assert.ok(
+              !d.allergens.some((x: string) =>
+                ["dairy", "peanut", "soy"].includes(x),
+              ),
+            );
+        }
+      },
+    );
+    await t.test(
+      "Ambiguous edits resume by name or number and named swaps preserve the other dish",
+      async () => {
+        const { ask, call } = await run({ diet: "nonveg", budget: 5000 });
+        await call("add_to_cart", { dish_id: "D0001" });
+        await call("add_to_cart", { dish_id: "D0002" });
+        assert.equal((await ask("make it two")).kind, "clarify");
+        assert.equal((await call("view_cart", {})).items[0].quantity, 1);
+        assert.equal(
+          (await ask("the dosa")).preview.items.find(
+            (d: any) => d.id === "D0001",
+          ).quantity,
+          2,
+        );
+        const named = await ask("make the dosa three");
+        assert.equal(
+          named.preview.items.find((d: any) => d.id === "D0001").quantity,
+          3,
+        );
+        assert.equal(
+          named.preview.items.find((d: any) => d.id === "D0002").quantity,
+          1,
+        );
+        const r = await ask("swap the dosa for idli");
+        assert.ok(r.options?.length, r.message);
+        assert.ok(
+          r.options.every(
+            (d: any) => /idli/i.test(d.name) && d.restaurant_id === "R001",
+          ),
+        );
+        const edited = await ask("first");
+        assert.equal(
+          edited.preview.items.find((d: any) => d.id === r.options[0].id)
+            .quantity,
+          3,
+        );
+        assert.equal(
+          edited.preview.items.find((d: any) => d.id === "D0002").quantity,
+          1,
+        );
+        await ask("make it two");
+        await call("add_to_cart", { dish_id: "D0002" });
+        assert.equal((await ask("first")).kind, "clarify");
+      },
+    );
+    await t.test(
+      "HTTP chat invalidates approval when a list of exclusions changes",
+      async () => {
+        const { ask, call, request } = await run({ diet: "nonveg" });
+        await call("add_to_cart", { dish_id: "D2718" });
+        const old = await request("checkout");
+        const blocked = await request(
+          "no dairy, peanuts or soy and keep the total under 300",
+        );
+        assert.ok(blocked.cart?.conflicts?.length, blocked.message);
+        assert.ok(!(await request("yes")).order);
+        assert.ok(!(await request("checkout")).preview);
+        await assert.rejects(
+          call("place_order", { confirmation_id: old.preview.confirmation_id }),
+        );
+        await ask("remove");
+        const fresh = await ask("order something vegetarian");
+        assert.ok(fresh.preview?.total < 300, fresh.message);
+        assert.ok(
+          fresh.preview.items.every(
+            (d: any) =>
+              !d.allergens.some((a: string) =>
+                ["dairy", "peanut", "soy"].includes(a),
+              ),
+          ),
+        );
+        assert.ok(!(await ask("no")).order);
+      },
+    );
+    await t.test(
+      "Named removal clears the conflicting line and preserves the rest",
+      async () => {
+        const { ask, call } = await run({ diet: "nonveg", budget: 5000 });
+        await call("add_to_cart", { dish_id: "D0001" });
+        await call("add_to_cart", { dish_id: "D0002" });
+        await ask("I am vegetarian");
+        const result = await ask("remove the chicken");
+        assert.deepEqual(
+          result.cart.items.map((x: any) => x.id),
+          ["D0001"],
+        );
+        assert.ok((await ask("checkout")).preview);
+        assert.ok(!(await ask("no")).order);
+      },
+    );
+    await t.test(
+      "A missing named replacement keeps both cart lines and never suggests unrelated dishes",
+      async () => {
+        const { ask, call } = await run({ diet: "nonveg", budget: 5000 });
+        await call("add_to_cart", { dish_id: "D0001" });
+        await call("add_to_cart", { dish_id: "D0002" });
+        const before = await call("view_cart", {});
+        const result = await ask("swap the dosa for a unicorn sandwich");
+        assert.ok(!result.options?.length, result.message);
+        assert.ok(!result.preview);
+        assert.deepEqual(await call("view_cart", {}), before);
+      },
+    );
+    await t.test(
+      "After a cart edit, an ordinal answer cannot change a different line",
+      async () => {
+        const { ask, call } = await run({ diet: "nonveg", budget: 5000 });
+        await call("add_to_cart", { dish_id: "D0001" });
+        await call("add_to_cart", { dish_id: "D0002" });
+        const response = await ask("make it two");
+        const version = response.cart.cart_version;
+        await call("add_to_cart", {
+          dish_id: "D0002",
+          operation: "set",
+          quantity: 3,
+          cart_version: version,
+        });
+        const current = await call("view_cart", {});
+        const stale = await ask("second");
+        assert.equal(stale.kind, "clarify");
+        assert.deepEqual(await call("view_cart", {}), current);
+        assert.ok(!(await ask("yes")).order);
+      },
+    );
   } finally {
     await close();
   }
